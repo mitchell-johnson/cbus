@@ -265,7 +265,7 @@ class ParityRegisterTests(unittest.TestCase):
         self.assertIsNone(
             report["acceptance_by_dimension"]["original_differential"]["percent"]
         )
-        self.assertEqual(report["obligations"]["total"], 487)
+        self.assertEqual(report["obligations"]["total"], 490)
         self.assertEqual(report["obligations"]["defined"], 3)
         self.assertEqual(report["obligations"]["accepted"], 0)
         self.assertEqual(report["legacy_category_summary"]["implemented"], 18)
@@ -275,7 +275,7 @@ class ParityRegisterTests(unittest.TestCase):
             report["scope_items"]["by_kind"],
             {
                 "anchor": 1349,
-                "cgate_primary_path": 431,
+                "cgate_primary_path": 434,
                 "cgate_supplement_path": 11,
                 "dialog": 118,
                 "executable_control": 10102,
@@ -288,8 +288,8 @@ class ParityRegisterTests(unittest.TestCase):
                 "unindexed_html": 6,
             },
         )
-        self.assertEqual(report["scope_items"]["total"], 22103)
-        self.assertEqual(report["scope_items"]["unresolved"], 22103)
+        self.assertEqual(report["scope_items"]["total"], 22106)
+        self.assertEqual(report["scope_items"]["unresolved"], 22106)
         self.assertEqual(report["source_inventory"]["total_domains"], 15)
         self.assertEqual(report["source_inventory"]["resolved_domains"], 0)
         self.assertEqual(report["evidence_records"], 3)
@@ -297,18 +297,18 @@ class ParityRegisterTests(unittest.TestCase):
             report["acceptance_by_dimension"]["original_differential"]["accepted"], 3
         )
         self.assertEqual(report["acceptance_by_dimension"]["physical"]["not_applicable"], 3)
-        self.assertEqual(report["cgate_contracts"]["paths"], 442)
+        self.assertEqual(report["cgate_contracts"]["paths"], 445)
         self.assertEqual(
             report["cgate_contracts"]["subaxis_status"][
                 "selector_grammar.argument_arity"
             ],
-            {"partial": 84, "resolved": 21, "unresolved": 337},
+            {"partial": 84, "resolved": 21, "unresolved": 340},
         )
         self.assertEqual(
             report["cgate_contracts"]["subaxis_status"][
                 "implementation_acceptance.functional_acceptance"
             ],
-            {"unresolved": 442},
+            {"unresolved": 445},
         )
 
     def test_packaged_evidence_artifacts_match_source_checkout(self):
@@ -587,7 +587,7 @@ class ParityRegisterTests(unittest.TestCase):
             for item in register["obligations"]
             if item.get("kind") == "cgate_path"
         }
-        self.assertEqual(len(obligations), 442)
+        self.assertEqual(len(obligations), 445)
         self.assertEqual(
             {item["implementation_status"] for item in obligations.values()},
             {"in_progress"},
@@ -821,7 +821,7 @@ class ParityRegisterTests(unittest.TestCase):
             for item in register["scope_items"]
             if item.get("routing_class") == "Physical"
         }
-        self.assertEqual(len(physical_scopes), 234)
+        self.assertEqual(len(physical_scopes), 236)
         blocked_paths = set()
         for obligation in register["obligations"]:
             state = obligation["acceptance"]["physical"]
@@ -837,7 +837,7 @@ class ParityRegisterTests(unittest.TestCase):
             self.assertEqual(blocker["reason_kind"], "hardware_fixture_unavailable")
             self.assertTrue(blocker["blocker_ids"])
             self.assertLessEqual(set(blocker["blocker_ids"]), matrix_ids)
-        self.assertEqual(len(blocked_paths), 234)
+        self.assertEqual(len(blocked_paths), 236)
         by_id = {item["id"]: item for item in register["obligations"]}
         for ledger_id in ("unit-hardware-acceptance", "firmware-update", "dlt-edlt-widgets-and-labels"):
             self.assertEqual(by_id[f"ledger:{ledger_id}"]["acceptance"]["physical"], "blocked")
@@ -848,9 +848,9 @@ class ParityRegisterTests(unittest.TestCase):
         for ledger_id in register_builder.UMBRELLA_PHYSICAL_UNDECIDED:
             self.assertEqual(by_id[f"ledger:{ledger_id}"]["acceptance"]["physical"], "unassessed")
         report = evaluate_packaged_change(register)
-        self.assertEqual(report["physical_acceptance"]["blocked"], 234 + 30)
+        self.assertEqual(report["physical_acceptance"]["blocked"], 236 + 30)
         self.assertEqual(report["physical_acceptance"]["accepted"], 0)
-        self.assertEqual(report["blocked_obligations"], 264)
+        self.assertEqual(report["blocked_obligations"], 266)
         self.assertEqual(report["hardware_fixtures"]["provisioned"], 0)
         self.assertEqual(report["hardware_fixtures"]["unavailable"], len(matrix_ids))
 
@@ -1747,11 +1747,11 @@ class ParityRegisterTests(unittest.TestCase):
         history = register["denominator_history"]
         self.assertEqual(
             [entry["counts"]["obligations"] for entry in history],
-            [39, 39, 481, 484, 486, 487, 487, 487],
+            [39, 39, 481, 484, 486, 487, 487, 487, 490],
         )
         self.assertEqual(register["denominator_version"], history[-1]["version"])
         self.assertEqual(
-            history[-1]["counts"], {"obligations": 487, "scope_items": 22103, "workflows": 28}
+            history[-1]["counts"], {"obligations": 490, "scope_items": 22106, "workflows": 28}
         )
         self.assertEqual(len({entry["version"] for entry in history}), len(history))
         ledger = json.loads((ROOT / "src/cbus_toolkit/capabilities.json").read_text())
@@ -1804,10 +1804,10 @@ class ParityRegisterTests(unittest.TestCase):
         ledger = json.loads((ROOT / "src/cbus_toolkit/capabilities.json").read_text())
         report = parity.evaluate_packaged(ledger)["workflows"]
         self.assertEqual(report["total"], 28)
-        self.assertEqual(report["by_id"]["workflow:cgate-command-service"]["obligations"], 446)
+        self.assertEqual(report["by_id"]["workflow:cgate-command-service"]["obligations"], 449)
         self.assertEqual(report["placeholder_obligations"], 4)
         self.assertEqual(
-            sum(row["obligations"] for row in report["by_id"].values()), 487
+            sum(row["obligations"] for row in report["by_id"].values()), 490
         )
         self.assertIsNone(report["by_id"]["workflow:projects"]["accepted_percent"])
 

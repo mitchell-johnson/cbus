@@ -8045,10 +8045,10 @@ async fn capabilities_report_observation_without_device_readback() {
     let document: serde_json::Value = serde_json::from_str(&response.lines[0]).unwrap();
     assert_eq!(document["full_cgate_compatibility"], false);
     assert_eq!(document["full_cgate_command_path_coverage"], true);
-    assert_eq!(document["cgate_inventory_paths"], 431);
-    assert_eq!(document["cgate_non_obsolete_paths"], 429);
-    assert_eq!(document["cgate_physical_paths"], 230);
-    assert_eq!(document["cgate_local_session_paths"], 199);
+    assert_eq!(document["cgate_inventory_paths"], 434);
+    assert_eq!(document["cgate_non_obsolete_paths"], 432);
+    assert_eq!(document["cgate_physical_paths"], 232);
+    assert_eq!(document["cgate_local_session_paths"], 200);
     assert_eq!(document["cgate_fail_closed_paths"], 0);
     assert_eq!(document["cgate_obsolete_paths"], 2);
     assert_eq!(document["cgate_rejected_paths"], 0);
@@ -8426,7 +8426,19 @@ async fn capabilities_report_observation_without_device_readback() {
     );
     assert_eq!(
         document["do_methods"],
-        serde_json::json!(["factorydefault", "lighting", "sync", "unravel"])
+        serde_json::json!([
+            "factorydefault",
+            "lighting",
+            "sync",
+            "unravel",
+            "qsync",
+            "psync",
+            "readrawvalues",
+            "resethardware",
+            "recallopstats",
+            "resetopstats",
+            "maisync"
+        ])
     );
     // Dormant default: no --cgate-auth-file, so the LOGIN gate is off.
     assert_eq!(document["cgate_auth"], false);
@@ -23365,4 +23377,223 @@ async fn programmer_retry_reload_handoff_preserves_raw_edits_after_commit() {
     for mismatch in [false, true] {
         retry_load_handoff_edit_race(true, mismatch).await;
     }
+}
+
+#[tokio::test]
+async fn toolkit_recovered_background_job_and_aircon_method_facade() {
+    let path = state_path();
+    let (pci, _remote) = pci();
+    let service = Service::new(&fixture(), None, path.clone(), pci, None).unwrap();
+    let mut client = ClientState::default();
+    for (command, status, final_text) in [
+        (
+            "[1] START_BACKGROUND_JOB XmlToSqlTransformJob",
+            200,
+            "200 OK.",
+        ),
+        (
+            "[2] START_BACKGROUND_JOB Nope",
+            400,
+            "400 Syntax Error: Invalid parameter : The background job is not defined.",
+        ),
+        ("[3] START_BACKGROUND_JOB", 400, "400 Syntax Error."),
+        (
+            "[4] AIRCON set_ward_off 254/172 1",
+            200,
+            "200 OK: queued for sending",
+        ),
+        (
+            "[5] AIRCON set_zone_hvac_mode 254/172 1 0,1,2 3 0 1 0 1 255 23 64",
+            200,
+            "200 OK: queued for sending",
+        ),
+        (
+            "[6] AIRCON set_bogus_thing 254/172 1",
+            402,
+            "402 method set_bogus_thing not found",
+        ),
+    ] {
+        let reply = service.handle(&mut client, command).await;
+        assert_eq!(reply.status, status, "{command}: {reply:?}");
+        assert_eq!(reply.final_text, final_text, "{command}: {reply:?}");
+    }
+    std::fs::remove_file(path).ok();
+}
+
+#[tokio::test]
+async fn toolkit_recovered_unit_methods_and_parameter_gets() {
+    let path = state_path();
+    let (pci, _remote) = pci();
+    let service = Service::new(&fixture(), None, path.clone(), pci, None).unwrap();
+    let mut client = ClientState::default();
+    for command in [
+        "[1] DO //HARNESS/254/p/5 readrawvalues",
+        "[2] DO //HARNESS/254/p/5 ResetHardware",
+        "[3] DO //HARNESS/254/p/5 RecallOpStats",
+        "[4] DO //HARNESS/254/p/5 ResetOpStats",
+    ] {
+        let reply = service.handle(&mut client, command).await;
+        assert_eq!(reply.status, 202, "{command}: {reply:?}");
+        assert_eq!(reply.final_text, "202 Done: //HARNESS/254/p/5");
+    }
+    let missing = service
+        .handle(&mut client, "[5] DO //HARNESS/254/p/99 qsync")
+        .await;
+    assert_eq!(missing.status, 401, "{missing:?}");
+    assert!(missing.final_text.contains("Unit not found"));
+    let opstats = service
+        .handle(&mut client, "[6] GET //HARNESS/254/p/5 OpStats")
+        .await;
+    assert_eq!(opstats.status, 300, "{opstats:?}");
+    assert_eq!(opstats.final_text, "300 //HARNESS/254/p/5: OpStats={}");
+    let dcp = service
+        .handle(&mut client, "[7] GET //HARNESS/254/p/5 DCPVersion")
+        .await;
+    assert_eq!(dcp.status, 300, "{dcp:?}");
+    assert!(dcp.final_text.contains("dcpversion="), "{dcp:?}");
+    let status = service
+        .handle(&mut client, "[8] GET //HARNESS/254/p/5 DSIChannelStatus")
+        .await;
+    assert_eq!(status.status, 300, "{status:?}");
+    let unknown = service
+        .handle(&mut client, "[9] GET //HARNESS/254/p/99 OpStats")
+        .await;
+    assert_eq!(unknown.status, 401, "{unknown:?}");
+    std::fs::remove_file(path).ok();
+}
+
+#[tokio::test]
+async fn toolkit_recovered_send_literal_shapes() {
+    let path = state_path();
+    let (pci, _remote) = pci();
+    let service = Service::new(&fixture(), None, path.clone(), pci, None).unwrap();
+    let mut client = ClientState::default();
+    {
+        let mut model = service.model.lock().await;
+        model
+            .projects
+            .get_mut("HARNESS")
+            .unwrap()
+            .networks
+            .get_mut(&254)
+            .unwrap()
+            .state = NetworkState::Open;
+    }
+    let open = service.handle(&mut client, "[1] SEND 254 0021").await;
+    assert_eq!(open.status, 300, "{open:?}");
+    assert_eq!(open.final_text, "300 Response=");
+    assert!(open.lines.is_empty(), "{open:?}");
+    {
+        let mut model = service.model.lock().await;
+        model
+            .projects
+            .get_mut("HARNESS")
+            .unwrap()
+            .networks
+            .get_mut(&254)
+            .unwrap()
+            .state = NetworkState::Closed;
+    }
+    let closed = service.handle(&mut client, "[2] SEND 254 0021").await;
+    assert_eq!(closed.status, 300, "{closed:?}");
+    assert_eq!(closed.final_text, "300 Response=");
+    assert_eq!(
+        closed.lines,
+        vec!["524-//HARNESS/254: Command send error".to_string()]
+    );
+    let unknown = service.handle(&mut client, "[3] SEND 299 0021").await;
+    assert_eq!(unknown.status, 401, "{unknown:?}");
+    assert!(unknown.final_text.starts_with("401"));
+    let missing = service.handle(&mut client, "[4] SEND 254").await;
+    assert_eq!(missing.status, 400, "{missing:?}");
+    std::fs::remove_file(path).ok();
+}
+
+#[tokio::test(start_paused = true)]
+async fn toolkit_recovered_identify_reads_physical_identity() {
+    let path = state_path();
+    let (pci, remote) = pci();
+    let (remote_read, mut remote_write) = tokio::io::split(remote);
+    let mut remote_read = BufReader::new(remote_read);
+    let reset = tokio::spawn({
+        let pci = pci.clone();
+        async move { pci.pci_reset().await }
+    });
+    for _ in 0..8 {
+        database_pci_line(&mut remote_read).await;
+    }
+    reset.await.unwrap().unwrap();
+    let service = Service::new(&fixture(), None, path.clone(), pci, None).unwrap();
+    {
+        let mut model = service.model.lock().await;
+        let network = model
+            .projects
+            .get_mut("HARNESS")
+            .unwrap()
+            .networks
+            .get_mut(&254)
+            .unwrap();
+        network.state = NetworkState::Ok;
+        network.physical.insert(5, Unit::blank(5, ""));
+    }
+    let mut client = ClientState::default();
+    let saved = {
+        let mut model = service.model.lock().await;
+        let network = model
+            .projects
+            .get_mut("HARNESS")
+            .unwrap()
+            .networks
+            .get_mut(&254)
+            .unwrap();
+        let saved = network.state;
+        network.state = NetworkState::Closed;
+        saved
+    };
+    let offline = service
+        .handle(&mut client, "[1] ID //HARNESS/254/p/5 type")
+        .await;
+    {
+        let mut model = service.model.lock().await;
+        model
+            .projects
+            .get_mut("HARNESS")
+            .unwrap()
+            .networks
+            .get_mut(&254)
+            .unwrap()
+            .state = saved;
+    }
+    assert_eq!(offline.status, 521, "{offline:?}");
+    let unknown = service
+        .handle(&mut client, "[2] ID //HARNESS/254/p/99 type")
+        .await;
+    assert_eq!(unknown.status, 401, "{unknown:?}");
+    let missing = service.handle(&mut client, "[3] ID").await;
+    assert_eq!(missing.status, 400, "{missing:?}");
+    let identify = tokio::spawn({
+        let service = service.clone();
+        async move {
+            service
+                .handle(&mut ClientState::default(), "[4] ID //HARNESS/254/p/5 type")
+                .await
+        }
+    });
+    let request = database_pci_line(&mut remote_read).await;
+    assert!(request.starts_with(b"\\4605002101"), "{request:?}");
+    let code = request[request.len() - 2];
+    remote_write.write_all(&[code, b'.']).await.unwrap();
+    let mut identity = vec![0x87, 1];
+    identity.extend_from_slice(b"KEYGL5");
+    database_pci_reply(&mut remote_write, 5, &identity).await;
+    tokio::time::advance(Duration::from_secs(2)).await;
+    tokio::task::yield_now().await;
+    let reply = identify.await.unwrap();
+    assert_eq!(reply.status, 300, "{reply:?}");
+    assert_eq!(reply.final_text, "300 p/254/5 type=KEYGL5");
+    let all = service
+        .handle(&mut client, "[5] ID //HARNESS/254/p/5 all")
+        .await;
+    assert_eq!(all.status, 521, "{all:?}");
+    std::fs::remove_file(path).ok();
 }

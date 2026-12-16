@@ -30,15 +30,20 @@ DEFAULT_MATRIX = REPOSITORY / "rust/cbus-cgate/src/capability_matrix.rs"
 RUN_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 
 
+RECOVERED_TOOLKIT_ROOTS = frozenset({"ID", "SEND", "START_BACKGROUND_JOB"})
+
+
 def matrix_paths(path: Path) -> tuple[str, ...]:
-    """Read only the primary 431-row matrix, excluding supplemental routes."""
+    """Read the captured 431-row C-Gate HELP matrix, excluding supplemental
+    routes and the three Toolkit-recovered command roots that were added to
+    the executable matrix without a native HELP capture."""
     source = path.read_text()
     primary, separator, _ = source.partition("pub const SUPPLEMENT_ROUTING:")
     if not separator:
         raise ValueError("Capability matrix has no SUPPLEMENT_ROUTING boundary")
-    paths = tuple(sorted(re.findall(
+    paths = tuple(sorted(path for path in re.findall(
         r'CapabilityEntry\s*\{\s*path:\s*"([^"]+)"', primary
-    )))
+    ) if path not in RECOVERED_TOOLKIT_ROOTS))
     if len(paths) != 431 or len(set(paths)) != 431:
         raise ValueError(
             f"Expected 431 unique primary paths, got {len(paths)} rows / "

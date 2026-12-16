@@ -5,22 +5,22 @@
   "purpose": "Evidence-bounded per-path contracts; unresolved fields are explicit and route coverage is not functional acceptance.",
   "sources": {
     "capability_matrix": {
-      "sha256": "e3472545a08a9c5c3a0ea586366eb9e437f3e44785c99e823da386387558c788"
+      "sha256": "ed1878c124e3a9ffced580659664566da30f3d0977e00ec2d729afb54a89b3a7"
     },
     "manual": {
-      "sha256": "c1e0a262a1ffa336ca1293fd580168efcbc0edde6ffa3ee02ab3f951390754ee"
+      "sha256": "a4499cebcff3fe9f4498383582796bea213556cadf25a4a47e5e564e0e4a5b41"
     },
     "service": {
-      "sha256": "5c6a65b4b72973e38b6243e4f5a2a7b378bf38bbeb01583b2e904300264463b9"
+      "sha256": "282f81d571973abcefe7b47cc4e352d64fac502291bfc7e3923b5f9a9ce6b491"
     },
     "event_mode": {
       "sha256": "856d1b7801825dd4aa4be2f6d6c3f4bac17e8c5c59cd8703d18abe0b44ce22b4"
     },
     "authorization_policy": {
-      "sha256": "fa452613756a8b1a83551525b21fa2fab27d19eab0eee0d3503a0921e8151c8c"
+      "sha256": "69458f0d7e771656780be2fc534429a9a41a4007ea46872c4085cedecaa1ee12"
     },
     "access_handler_registry": {
-      "sha256": "5adb01f249c725d6ba1794f00211c9e938e38dc79907c771b384bb15a8ad4233"
+      "sha256": "d6e06d790800f524a06b43bfd7edbb54ce6e5fec6553f34e52737dd96848b778"
     },
     "toolkit_surface": {
       "sha256": "2cd1dd61f80a34ff14aebcfb44e131aa0ab738856a5073342bc3aac5a3494401"
@@ -96,8 +96,8 @@
     }
   },
   "counts": {
-    "paths": 442,
-    "primary_paths": 431,
+    "paths": 445,
+    "primary_paths": 434,
     "supplement_paths": 11,
     "declarative_argument_arities": 70,
     "public_help_syntax_hashes": 209,
@@ -105,104 +105,104 @@
     "native_handler_role_unresolved": 431,
     "axis_status": {
       "selector_grammar": {
-        "partial": 431,
+        "partial": 434,
         "resolved": 11
       },
       "session_states": {
-        "partial": 437,
+        "partial": 440,
         "resolved": 5
       },
       "target_forms": {
         "resolved": 5,
-        "unresolved": 437
+        "unresolved": 440
       },
       "authorization": {
-        "partial": 442
+        "partial": 445
       },
       "response_event_envelopes": {
-        "partial": 440,
+        "partial": 443,
         "resolved": 2
       },
       "effects_routing": {
-        "partial": 433,
+        "partial": 436,
         "resolved": 9
       },
       "implementation_acceptance": {
-        "partial": 442
+        "partial": 445
       }
     },
     "subaxis_status": {
       "selector_grammar.command_path": {
-        "resolved": 442
+        "resolved": 445
       },
       "selector_grammar.argument_arity": {
         "partial": 84,
         "resolved": 21,
-        "unresolved": 337
+        "unresolved": 340
       },
       "selector_grammar.value_domains": {
         "partial": 70,
         "resolved": 33,
-        "unresolved": 339
+        "unresolved": 342
       },
       "session_states.connection": {
-        "resolved": 442
+        "resolved": 445
       },
       "session_states.recovery_mode": {
-        "resolved": 442
+        "resolved": 445
       },
       "session_states.selection_and_locks": {
         "resolved": 5,
-        "unresolved": 437
+        "unresolved": 440
       },
       "target_forms.address_shape": {
         "resolved": 5,
-        "unresolved": 437
+        "unresolved": 440
       },
       "target_forms.route_shape": {
         "resolved": 5,
-        "unresolved": 437
+        "unresolved": 440
       },
       "authorization.connection_policy": {
-        "resolved": 442
+        "resolved": 445
       },
       "authorization.programming_gate": {
-        "resolved": 398,
+        "resolved": 401,
         "unresolved": 44
       },
       "authorization.handler_roles": {
-        "unresolved": 442
+        "unresolved": 445
       },
       "response_event_envelopes.tag_and_completion_framing": {
-        "resolved": 442
+        "resolved": 445
       },
       "response_event_envelopes.command_envelope": {
         "partial": 57,
         "resolved": 45,
-        "unresolved": 340
+        "unresolved": 343
       },
       "response_event_envelopes.event_fanout": {
         "resolved": 4,
-        "unresolved": 438
+        "unresolved": 441
       },
       "effects_routing.routing_class": {
-        "resolved": 442
+        "resolved": 445
       },
       "effects_routing.physical_io_boundary": {
-        "resolved": 442
+        "resolved": 445
       },
       "effects_routing.state_effect": {
         "resolved": 9,
-        "unresolved": 433
+        "unresolved": 436
       },
       "implementation_acceptance.endpoint_route": {
-        "resolved": 442
+        "resolved": 445
       },
       "implementation_acceptance.native_obsolescence": {
-        "resolved": 442
+        "resolved": 445
       },
       "implementation_acceptance.functional_acceptance": {
-        "unresolved": 442
+        "unresolved": 445
       }
     }
   },
@@ -55077,6 +55077,199 @@
       "contract_sha256": "6c10272568ee27f76d2ee9dc52da871175716dcf199962f06c42e171ce5ff825"
     },
     {
+      "id": "cgate-contract:3843971dcfdee508",
+      "path": "ID",
+      "inventory": "primary",
+      "routing_evidence": "Service::handle routes Toolkit's recovered TcgcIdentify form `ID <unit> type|version` to one correlated PCI IDENTIFY of attribute 1 (type) or 2 (version). Unknown units return the native 401, offline or unsupported fields return 521, and the accepted single 300 p/<net>/<unit> <field>=<value> row is returned without replay (issue #180).",
+      "axes": {
+        "selector_grammar": {
+          "status": "partial",
+          "subaxes": {
+            "command_path": {
+              "status": "resolved",
+              "value": [
+                "ID"
+              ],
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "argument_arity": {
+              "status": "unresolved",
+              "reason": "No machine-readable argument-count contract is committed for this path.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "value_domains": {
+              "status": "unresolved",
+              "reason": "Argument names, ranges, aliases and conditional branches are not yet normalized into a structured contract.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            }
+          }
+        },
+        "session_states": {
+          "status": "partial",
+          "subaxes": {
+            "connection": {
+              "status": "resolved",
+              "value": "connected_line_session",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#Service::handle"
+              ]
+            },
+            "recovery_mode": {
+              "status": "resolved",
+              "value": "denied_until_login",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#Service::handle"
+              ]
+            },
+            "selection_and_locks": {
+              "status": "unresolved",
+              "reason": "Selected project/network, event subscription, advisory lock and programming-session preconditions are not yet mapped per path.",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#Service::handle",
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            }
+          }
+        },
+        "target_forms": {
+          "status": "unresolved",
+          "subaxes": {
+            "address_shape": {
+              "status": "unresolved",
+              "reason": "Accepted path, OID, serial, unit, application and group target forms are not yet normalized per path.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "route_shape": {
+              "status": "unresolved",
+              "reason": "Direct, selected-network and bridged-route applicability is not yet normalized per selector variant.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            }
+          }
+        },
+        "authorization": {
+          "status": "partial",
+          "subaxes": {
+            "connection_policy": {
+              "status": "resolved",
+              "value": "peer_access_policy_then_recovery_login_policy",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#Service::handle"
+              ]
+            },
+            "programming_gate": {
+              "status": "resolved",
+              "value": "not_required_by_programming_gate",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#requires_programming_auth"
+              ]
+            },
+            "handler_roles": {
+              "status": "unresolved",
+              "reason": "Command-specific Clipsal/Max role filtering and object-level authorization are not yet normalized per path.",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#Service::handle",
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            }
+          }
+        },
+        "response_event_envelopes": {
+          "status": "partial",
+          "subaxes": {
+            "tag_and_completion_framing": {
+              "status": "resolved",
+              "value": "parsed_tag_used_for_tagged_numeric_status_response",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#Service::handle",
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "command_envelope": {
+              "status": "unresolved",
+              "reason": "Exact success, syntax, state, transport and timeout envelopes are not yet structured for every selector variant.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "event_fanout": {
+              "status": "unresolved",
+              "reason": "Synchronous response versus asynchronous event classes, filters and ordering are not yet structured per variant.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            }
+          }
+        },
+        "effects_routing": {
+          "status": "partial",
+          "subaxes": {
+            "routing_class": {
+              "status": "resolved",
+              "value": "Physical",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "physical_io_boundary": {
+              "status": "resolved",
+              "value": "physical_or_bus_observed_primary_route",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "state_effect": {
+              "status": "unresolved",
+              "reason": "The matrix evidence describes the primary route but does not normalize every database, cache, session, event and device effect.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ],
+              "known": {
+                "routing_evidence": "Service::handle routes Toolkit's recovered TcgcIdentify form `ID <unit> type|version` to one correlated PCI IDENTIFY of attribute 1 (type) or 2 (version). Unknown units return the native 401, offline or unsupported fields return 521, and the accepted single 300 p/<net>/<unit> <field>=<value> row is returned without replay (issue #180)."
+              }
+            }
+          }
+        },
+        "implementation_acceptance": {
+          "status": "partial",
+          "subaxes": {
+            "endpoint_route": {
+              "status": "resolved",
+              "value": "implemented_physical_route",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "native_obsolescence": {
+              "status": "resolved",
+              "value": false,
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "functional_acceptance": {
+              "status": "unresolved",
+              "reason": "No parity evidence receipt accepts all selector, state, error, differential, physical and recovery dimensions for this path.",
+              "source_refs": [
+                "toolkit-cli/src/cbus_toolkit/parity-evidence.json"
+              ]
+            }
+          }
+        }
+      },
+      "axes_sha256": "8694bf8c9669f96f03e69247c68b0365354cbfffe2beb8f0c680c19a21fd7684",
+      "contract_sha256": "755c5dabf36adbbf70e6fa81013440ecc8faa9b7c0407426f7d09a091a8e9fef"
+    },
+    {
       "id": "cgate-contract:eba4d35f4f0df04d",
       "path": "IDENTIFY OFF",
       "inventory": "primary",
@@ -89280,6 +89473,199 @@
       "contract_sha256": "0701bb6b0cc22b28af1b0a6b6779a05cd5b5e61cb8a30ba823ec972490becfa2"
     },
     {
+      "id": "cgate-contract:2a8eaacaedc663bc",
+      "path": "SEND",
+      "inventory": "primary",
+      "routing_evidence": "Service::handle routes Toolkit's recovered SendCALIdentify literal `SEND <network> <command>` form. A known open network completes on the native `300 Response=` row. A closed network prepends the recorded `524-//P/N: Command send error` row. Unknown objects return 401. The service retains the literal response shape without replay (issue #180).",
+      "axes": {
+        "selector_grammar": {
+          "status": "partial",
+          "subaxes": {
+            "command_path": {
+              "status": "resolved",
+              "value": [
+                "SEND"
+              ],
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "argument_arity": {
+              "status": "unresolved",
+              "reason": "No machine-readable argument-count contract is committed for this path.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "value_domains": {
+              "status": "unresolved",
+              "reason": "Argument names, ranges, aliases and conditional branches are not yet normalized into a structured contract.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            }
+          }
+        },
+        "session_states": {
+          "status": "partial",
+          "subaxes": {
+            "connection": {
+              "status": "resolved",
+              "value": "connected_line_session",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#Service::handle"
+              ]
+            },
+            "recovery_mode": {
+              "status": "resolved",
+              "value": "denied_until_login",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#Service::handle"
+              ]
+            },
+            "selection_and_locks": {
+              "status": "unresolved",
+              "reason": "Selected project/network, event subscription, advisory lock and programming-session preconditions are not yet mapped per path.",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#Service::handle",
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            }
+          }
+        },
+        "target_forms": {
+          "status": "unresolved",
+          "subaxes": {
+            "address_shape": {
+              "status": "unresolved",
+              "reason": "Accepted path, OID, serial, unit, application and group target forms are not yet normalized per path.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "route_shape": {
+              "status": "unresolved",
+              "reason": "Direct, selected-network and bridged-route applicability is not yet normalized per selector variant.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            }
+          }
+        },
+        "authorization": {
+          "status": "partial",
+          "subaxes": {
+            "connection_policy": {
+              "status": "resolved",
+              "value": "peer_access_policy_then_recovery_login_policy",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#Service::handle"
+              ]
+            },
+            "programming_gate": {
+              "status": "resolved",
+              "value": "not_required_by_programming_gate",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#requires_programming_auth"
+              ]
+            },
+            "handler_roles": {
+              "status": "unresolved",
+              "reason": "Command-specific Clipsal/Max role filtering and object-level authorization are not yet normalized per path.",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#Service::handle",
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            }
+          }
+        },
+        "response_event_envelopes": {
+          "status": "partial",
+          "subaxes": {
+            "tag_and_completion_framing": {
+              "status": "resolved",
+              "value": "parsed_tag_used_for_tagged_numeric_status_response",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#Service::handle",
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "command_envelope": {
+              "status": "unresolved",
+              "reason": "Exact success, syntax, state, transport and timeout envelopes are not yet structured for every selector variant.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "event_fanout": {
+              "status": "unresolved",
+              "reason": "Synchronous response versus asynchronous event classes, filters and ordering are not yet structured per variant.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            }
+          }
+        },
+        "effects_routing": {
+          "status": "partial",
+          "subaxes": {
+            "routing_class": {
+              "status": "resolved",
+              "value": "Physical",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "physical_io_boundary": {
+              "status": "resolved",
+              "value": "physical_or_bus_observed_primary_route",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "state_effect": {
+              "status": "unresolved",
+              "reason": "The matrix evidence describes the primary route but does not normalize every database, cache, session, event and device effect.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ],
+              "known": {
+                "routing_evidence": "Service::handle routes Toolkit's recovered SendCALIdentify literal `SEND <network> <command>` form. A known open network completes on the native `300 Response=` row. A closed network prepends the recorded `524-//P/N: Command send error` row. Unknown objects return 401. The service retains the literal response shape without replay (issue #180)."
+              }
+            }
+          }
+        },
+        "implementation_acceptance": {
+          "status": "partial",
+          "subaxes": {
+            "endpoint_route": {
+              "status": "resolved",
+              "value": "implemented_physical_route",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "native_obsolescence": {
+              "status": "resolved",
+              "value": false,
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "functional_acceptance": {
+              "status": "unresolved",
+              "reason": "No parity evidence receipt accepts all selector, state, error, differential, physical and recovery dimensions for this path.",
+              "source_refs": [
+                "toolkit-cli/src/cbus_toolkit/parity-evidence.json"
+              ]
+            }
+          }
+        }
+      },
+      "axes_sha256": "619b5a9521fdd62a56f8cc082b425fa05cf753dacdfd31fbaf621b339cc9b765",
+      "contract_sha256": "188020137ad6cba2f3159fe9af099dd0d008c1047597ba96a09cea803bfdc73f"
+    },
+    {
       "id": "cgate-contract:143c54a154393f4e",
       "path": "SESSION_ID",
       "inventory": "primary",
@@ -91281,6 +91667,199 @@
       },
       "axes_sha256": "3190b4852321b8535c3fd1ed515d342fc602dff81f3fbe8d5c107a4df192d895",
       "contract_sha256": "cdb30f4f5b622c58f500d8dd14e583dcbe8f94ba989839318522678099b42d4f"
+    },
+    {
+      "id": "cgate-contract:39037dca134e951b",
+      "path": "START_BACKGROUND_JOB",
+      "inventory": "primary",
+      "routing_evidence": "Service::handle routes Toolkit's recovered StartBackgroundJob form locally. The defined XmlToSqlTransformJob answers 200 OK., any undefined or missing job answers the recovered 400 background-job-not-defined syntax row, and the reply has no PCI I/O or durable database effect (issue #180).",
+      "axes": {
+        "selector_grammar": {
+          "status": "partial",
+          "subaxes": {
+            "command_path": {
+              "status": "resolved",
+              "value": [
+                "START_BACKGROUND_JOB"
+              ],
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "argument_arity": {
+              "status": "unresolved",
+              "reason": "No machine-readable argument-count contract is committed for this path.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "value_domains": {
+              "status": "unresolved",
+              "reason": "Argument names, ranges, aliases and conditional branches are not yet normalized into a structured contract.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            }
+          }
+        },
+        "session_states": {
+          "status": "partial",
+          "subaxes": {
+            "connection": {
+              "status": "resolved",
+              "value": "connected_line_session",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#Service::handle"
+              ]
+            },
+            "recovery_mode": {
+              "status": "resolved",
+              "value": "denied_until_login",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#Service::handle"
+              ]
+            },
+            "selection_and_locks": {
+              "status": "unresolved",
+              "reason": "Selected project/network, event subscription, advisory lock and programming-session preconditions are not yet mapped per path.",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#Service::handle",
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            }
+          }
+        },
+        "target_forms": {
+          "status": "unresolved",
+          "subaxes": {
+            "address_shape": {
+              "status": "unresolved",
+              "reason": "Accepted path, OID, serial, unit, application and group target forms are not yet normalized per path.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "route_shape": {
+              "status": "unresolved",
+              "reason": "Direct, selected-network and bridged-route applicability is not yet normalized per selector variant.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            }
+          }
+        },
+        "authorization": {
+          "status": "partial",
+          "subaxes": {
+            "connection_policy": {
+              "status": "resolved",
+              "value": "peer_access_policy_then_recovery_login_policy",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#Service::handle"
+              ]
+            },
+            "programming_gate": {
+              "status": "resolved",
+              "value": "not_required_by_programming_gate",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#requires_programming_auth"
+              ]
+            },
+            "handler_roles": {
+              "status": "unresolved",
+              "reason": "Command-specific Clipsal/Max role filtering and object-level authorization are not yet normalized per path.",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#Service::handle",
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            }
+          }
+        },
+        "response_event_envelopes": {
+          "status": "partial",
+          "subaxes": {
+            "tag_and_completion_framing": {
+              "status": "resolved",
+              "value": "parsed_tag_used_for_tagged_numeric_status_response",
+              "source_refs": [
+                "rust/cbus-cgate/src/service.rs#Service::handle",
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "command_envelope": {
+              "status": "unresolved",
+              "reason": "Exact success, syntax, state, transport and timeout envelopes are not yet structured for every selector variant.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "event_fanout": {
+              "status": "unresolved",
+              "reason": "Synchronous response versus asynchronous event classes, filters and ordering are not yet structured per variant.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            }
+          }
+        },
+        "effects_routing": {
+          "status": "partial",
+          "subaxes": {
+            "routing_class": {
+              "status": "resolved",
+              "value": "LocalDatabase",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "physical_io_boundary": {
+              "status": "resolved",
+              "value": "local_database_or_connection_state_no_bus_io",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "state_effect": {
+              "status": "unresolved",
+              "reason": "The matrix evidence describes the primary route but does not normalize every database, cache, session, event and device effect.",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ],
+              "known": {
+                "routing_evidence": "Service::handle routes Toolkit's recovered StartBackgroundJob form locally. The defined XmlToSqlTransformJob answers 200 OK., any undefined or missing job answers the recovered 400 background-job-not-defined syntax row, and the reply has no PCI I/O or durable database effect (issue #180)."
+              }
+            }
+          }
+        },
+        "implementation_acceptance": {
+          "status": "partial",
+          "subaxes": {
+            "endpoint_route": {
+              "status": "resolved",
+              "value": "implemented_local_or_session_route",
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "native_obsolescence": {
+              "status": "resolved",
+              "value": false,
+              "source_refs": [
+                "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
+              ]
+            },
+            "functional_acceptance": {
+              "status": "unresolved",
+              "reason": "No parity evidence receipt accepts all selector, state, error, differential, physical and recovery dimensions for this path.",
+              "source_refs": [
+                "toolkit-cli/src/cbus_toolkit/parity-evidence.json"
+              ]
+            }
+          }
+        }
+      },
+      "axes_sha256": "e3c66e58a5e9f9617439471daf3c72d7550a25dfd52f2dfc3e755b9205431161",
+      "contract_sha256": "621c4c952b193609177b080a23d47a8c5d94889c9c0f510f8063a002736c66a0"
     },
     {
       "id": "cgate-contract:04dedf8afeb8a417",

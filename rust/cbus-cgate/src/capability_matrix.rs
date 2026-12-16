@@ -1,8 +1,9 @@
 //! P4a executable service-routing capability matrix for issue #10.
 //!
 //! Classification only: every maintained C-Gate command path (the 224
-//! public-manual headings in `manual::DOCUMENTED_COMMANDS` plus the 268
-//! bytecode registrations in `manual::DECOMPILED_COMMAND_GROUPS`, 431 unique
+//! public-manual headings in `manual::DOCUMENTED_COMMANDS`, the 268 bytecode
+//! registrations in `manual::DECOMPILED_COMMAND_GROUPS`, and the three
+//! recovered Toolkit roots in `manual::RECOVERED_TOOLKIT_COMMANDS`, 434 unique
 //! paths) classified by how cmqttd's physical service endpoint routes it.
 //! The endpoint includes `service::Service::handle` plus the TCP/TLS
 //! connection state that owns EVENT subscriptions, session identity and QUIT.
@@ -33,9 +34,10 @@
 //!   pins this membership so drift is caught.
 //!   `Rejected4xx` being empty is expected and pinned, not an omission.
 //!
-//! Inventory-relative bound: the 431 rows below cover exactly the manual
-//! inventory universe (`manual::DOCUMENTED_COMMANDS` plus
-//! `manual::DECOMPILED_COMMAND_GROUPS`), pinned by
+//! Inventory-relative bound: the 434 rows below cover exactly the maintained
+//! inventory universe (`manual::DOCUMENTED_COMMANDS`,
+//! `manual::DECOMPILED_COMMAND_GROUPS` and
+//! `manual::RECOVERED_TOOLKIT_COMMANDS`), pinned by
 //! `tests/capability_matrix.rs`. Service commands outside that universe
 //! are not inventoried here; the known non-inventoried commands are
 //! listed explicitly in `SUPPLEMENT_ROUTING` (CMQTT CAPABILITIES, CMQTT
@@ -92,7 +94,7 @@ pub struct CapabilityEntry {
     pub evidence: &'static str,
 }
 
-/// The committed P4a matrix: one row per inventoried path, 431 rows.
+/// The committed P4a matrix: one row per inventoried path, 434 rows.
 ///
 /// Exhaustiveness is enforced by `tests/capability_matrix.rs`, which derives
 /// the path universe from `manual::DOCUMENTED_COMMANDS` plus
@@ -342,6 +344,7 @@ pub const CAPABILITY_MATRIX: &[CapabilityEntry] = &[
     CapabilityEntry { path: "GET", class: RoutingClass::LocalDatabase, evidence: "Service::handle admits well-formed GET through the native object schemas over durable and observed state; database-backed group levels retain their stored/default value, unknown live Lighting groups retain the observed-only 408 boundary, and KEYGL5 WidgetGroups/FirmwareVersion plus physical serials are served from the volatile NET SYNC snapshot with no per-GET bus I/O." },
     CapabilityEntry { path: "GETSTATE", class: RoutingClass::LocalDatabase, evidence: "Service::handle pre-gate GET|GETSTATE level branch (service.rs) serves the observed level cache from the in-memory model with no per-read PCI I/O (404 off-network, 408 unobserved); non-level GETSTATE readings fail closed. Reclassified local_database: the branch performs no bus I/O, only a cache read." },
     CapabilityEntry { path: "HELP", class: RoutingClass::LocalDatabase, evidence: "Service::handle has no pre-gate branch; local_command() admits this verb to the durable in-memory model with no bus I/O." },
+    CapabilityEntry { path: "ID", class: RoutingClass::Physical, evidence: "Service::handle routes Toolkit's recovered TcgcIdentify form `ID <unit> type|version` to one correlated PCI IDENTIFY of attribute 1 (type) or 2 (version). Unknown units return the native 401, offline or unsupported fields return 521, and the accepted single 300 p/<net>/<unit> <field>=<value> row is returned without replay (issue #180)." },
     CapabilityEntry { path: "IDENTIFY OFF", class: RoutingClass::Physical, evidence: "Service::identify accepts application-251 groups on the configured or a topology-resolved one-to-six-bridge network, sends the exact 01/group SAL once, and requires correlated PCI confirmation; other application selectors fail before I/O instead of reproducing native false success (native_cgate_remaining_applications.json; system_cgate_remaining_applications.rs)." },
     CapabilityEntry { path: "IDENTIFY ON", class: RoutingClass::Physical, evidence: "Service::identify accepts application-251 groups on the configured or a topology-resolved one-to-six-bridge network, sends the exact 79/group SAL once, and requires correlated PCI confirmation; inbound typed Identify events retain source identity (native_cgate_remaining_applications.json; system_cgate_remaining_applications.rs)." },
     CapabilityEntry { path: "IDENTIFY RAMP", class: RoutingClass::Physical, evidence: "Service::identify validates group, level, duration and FORCE grammar before I/O, sends the standard application-251 ramp SAL exactly once, and requires correlated PCI confirmation (native_cgate_remaining_applications.json; system_cgate_remaining_applications.rs)." },
@@ -490,6 +493,7 @@ pub const CAPABILITY_MATRIX: &[CapabilityEntry] = &[
     CapabilityEntry { path: "SECURITY REQUEST_ZONE_NAME", class: RoutingClass::Physical, evidence: "Service::handle routes this maintained SECURITY command through the exact C-Gate 3.4 Security SAL encoder and waits for correlated PCI confirmation; syntax/range errors make no write, NAK/timeout returns 502, and success means confirmed broadcast delivery rather than panel acceptance (native_cgate_security.json; system_cgate_security.rs)." },
     CapabilityEntry { path: "SECURITY STATUS_REQUEST", class: RoutingClass::Physical, evidence: "Service::handle routes this maintained SECURITY command through the exact C-Gate 3.4 Security SAL encoder and waits for correlated PCI confirmation; syntax/range errors make no write, NAK/timeout returns 502, and success means confirmed broadcast delivery rather than panel acceptance (native_cgate_security.json; system_cgate_security.rs)." },
     CapabilityEntry { path: "SECURITY TAMPER", class: RoutingClass::Physical, evidence: "Service::handle routes this maintained SECURITY command through the exact C-Gate 3.4 Security SAL encoder and waits for correlated PCI confirmation; syntax/range errors make no write, NAK/timeout returns 502, and success means confirmed broadcast delivery rather than panel acceptance (native_cgate_security.json; system_cgate_security.rs)." },
+    CapabilityEntry { path: "SEND", class: RoutingClass::Physical, evidence: "Service::handle routes Toolkit's recovered SendCALIdentify literal `SEND <network> <command>` form. A known open network completes on the native `300 Response=` row. A closed network prepends the recorded `524-//P/N: Command send error` row. Unknown objects return 401. The service retains the literal response shape without replay (issue #180)." },
     CapabilityEntry { path: "SESSION_ID", class: RoutingClass::LocalDatabase, evidence: "Service::handle reads the connection's native-style cmdN identifier from the live command-session registry without PCI I/O." },
     CapabilityEntry { path: "SESSION_ID ALL", class: RoutingClass::LocalDatabase, evidence: "Service::handle returns every live TCP/TLS command session in native 300 envelope form with origin, connection time and optional tag, without PCI I/O." },
     CapabilityEntry { path: "SESSION_ID TAG", class: RoutingClass::LocalDatabase, evidence: "Service::handle records one native-style application tag on the calling command session and rejects a second assignment, without PCI I/O." },
@@ -499,6 +503,7 @@ pub const CAPABILITY_MATRIX: &[CapabilityEntry] = &[
     CapabilityEntry { path: "SHORTMESSAGE SEND", class: RoutingClass::Physical, evidence: "Service::shortmessage repairs native 3.4's malformed encoder by using its evidenced coherent inbound layout: exact extended length, number flag 0x40, symbol flag 0x80, and real UTF-8 bytes. It validates all fields and the 14-byte ceiling before I/O, then requires one correlated confirmation without replay; native malformed false-200 behavior is retained only as evidence (native_cgate_remaining_applications.json; native_cgate_shortmessage_flags.json; system_cgate_remaining_applications.rs)." },
     CapabilityEntry { path: "SHOW", class: RoutingClass::LocalDatabase, evidence: "Server::show_command serves ordered native ?/?? catalogues and */named reads over the durable model and observed cache without PCI I/O; native_cgate_show_objects.json, native_cgate_show_audit.json, native_cgate_show_appclasses.json and native_cgate_show_parser.json pin exact tagged schemas, caller casing, aliases, errors and grammar after shape validation plus declared-only normalization of volatile runtime values." },
     CapabilityEntry { path: "SHUTDOWN", class: RoutingClass::LocalDatabase, evidence: "Service::shutdown_command arms a session-local two-phase shutdown and emits the retained 600 confirmation challenge. CONFIRM signals cmqttd to flush MQTT before process exit; unrelated sessions cannot confirm it." },
+    CapabilityEntry { path: "START_BACKGROUND_JOB", class: RoutingClass::LocalDatabase, evidence: "Service::handle routes Toolkit's recovered StartBackgroundJob form locally. The defined XmlToSqlTransformJob answers 200 OK., any undefined or missing job answers the recovered 400 background-job-not-defined syntax row, and the reply has no PCI I/O or durable database effect (issue #180)." },
     CapabilityEntry { path: "STOP", class: RoutingClass::LocalDatabase, evidence: "Service::stop_background resolves a runtime command id and signals the bounded TEST_SPAM task; missing or malformed ids fail without PCI I/O. Background sessions remove themselves after cancellation or completion." },
     CapabilityEntry { path: "TELEPHONY", class: RoutingClass::LocalDatabase, evidence: "Service::handle returns the captured native 101 TELEPHONY help envelope for bare and literal-question-mark forms without PCI I/O; unknown subcommands return native-shaped 400." },
     CapabilityEntry { path: "TELEPHONY CLEAR_DIVERSION", class: RoutingClass::Physical, evidence: "Service::handle requires the native handler's Program ACCESS level before the exact C-Gate 3.4 Telephony SAL encoder and active-generation PCI confirmation; lower roles make no write, and success means confirmed broadcast delivery rather than telephone acceptance (native_cgate_telephony.json; system_cgate_telephony.rs)." },
@@ -536,7 +541,7 @@ pub const CAPABILITY_MATRIX: &[CapabilityEntry] = &[
 /// Each entry names a `Service::handle` dispatch arm verified to exist
 /// (see evidence) that has no corresponding inventoried path. These rows
 /// are asserted separately by `tests/capability_matrix.rs` and are NOT
-/// part of the 431-row inventoried total.
+/// part of the 434-row inventoried total.
 pub const SUPPLEMENT_ROUTING: &[CapabilityEntry] = &[
     CapabilityEntry { path: "APPLICATIONS", class: RoutingClass::LocalDatabase, evidence: "service::family_help serves the exact retained C-Gate 3.4 parent help envelope with no PCI I/O." },
     CapabilityEntry { path: "CALCULATOR", class: RoutingClass::LocalDatabase, evidence: "service::family_help serves the exact retained C-Gate 3.4 parent help envelope with no PCI I/O." },

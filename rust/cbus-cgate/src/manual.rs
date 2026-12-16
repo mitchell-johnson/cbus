@@ -547,6 +547,11 @@ pub const DECOMPILED_COMMAND_GROUPS: &[(&str, &[&str])] = &[
     ("DALI CATALOG", &["LIST", "RELOAD", "GET_SPEC"]),
 ];
 
+/// Recovered Toolkit 1.18 command roots that are not part of the public
+/// C-Gate 3.4 manual or the decompiled command-set groups, but which Toolkit
+/// itself sends and the embedded service now serves (issues #159 and #180).
+pub const RECOVERED_TOOLKIT_COMMANDS: &[&str] = &["ID", "SEND", "START_BACKGROUND_JOB"];
+
 /// A declaratively emulated application command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ApplicationSpec {

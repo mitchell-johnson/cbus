@@ -812,8 +812,8 @@ def validate_cgate_contract_inventory(
     if not set(CGATE_NATIVE_APPLICATION_FIXTURE_SOURCES.values()) <= set(sources):
         raise ValueError("C-Gate contract native application fixture sources are missing")
     contracts = inventory.get("contracts")
-    if not isinstance(contracts, list) or len(contracts) != 442:
-        raise ValueError("C-Gate contract inventory requires exactly 442 contracts")
+    if not isinstance(contracts, list) or len(contracts) != 445:
+        raise ValueError("C-Gate contract inventory requires exactly 445 contracts")
     by_id: dict[str, dict[str, Any]] = {}
     paths: set[str] = set()
     inventory_counts: Counter[str] = Counter()
@@ -975,8 +975,8 @@ def validate_cgate_contract_inventory(
         by_id[contract_id] = contract
     counts = inventory.get("counts")
     expected_fixed = {
-        "paths": 442,
-        "primary_paths": 431,
+        "paths": 445,
+        "primary_paths": 434,
         "supplement_paths": 11,
         "declarative_argument_arities": 70,
         "public_help_syntax_hashes": 209,
@@ -987,7 +987,7 @@ def validate_cgate_contract_inventory(
         counts.get(key) != value for key, value in expected_fixed.items()
     ):
         raise ValueError("C-Gate contract inventory fixed counts changed")
-    if inventory_counts != Counter({"primary": 431, "supplement": 11}):
+    if inventory_counts != Counter({"primary": 434, "supplement": 11}):
         raise ValueError("C-Gate contract inventory path classes changed")
     if native_role_observations != counts["native_handler_role_observations"]:
         raise ValueError("C-Gate contract native handler observation count changed")

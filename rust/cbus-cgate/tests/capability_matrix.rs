@@ -1,13 +1,16 @@
 //! P4a executable service-routing capability matrix for issue #10.
 //!
 //! Classification only: every maintained C-Gate command path (the 224
-//! public-manual headings plus the 268 bytecode registrations, 431 unique
-//! paths) classified by how cmqttd's physical `Service::handle` routes it.
+//! public-manual headings, the 268 bytecode registrations and the three
+//! recovered Toolkit roots, 434 unique paths) classified by how cmqttd's
+//! physical `Service::handle` routes it.
 //! Backend changes update the corresponding row and pinned class counts in the
 //! same commit, so the executable ledger cannot drift from service routing.
 
 use cbus_cgate::capability_matrix::{RoutingClass, CAPABILITY_MATRIX, SUPPLEMENT_ROUTING};
-use cbus_cgate::manual::{DECOMPILED_COMMAND_GROUPS, DOCUMENTED_COMMANDS};
+use cbus_cgate::manual::{
+    DECOMPILED_COMMAND_GROUPS, DOCUMENTED_COMMANDS, RECOVERED_TOOLKIT_COMMANDS,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The inventoried path universe, derived from the same `manual.rs` exports
@@ -22,6 +25,9 @@ fn inventory_paths() -> BTreeSet<String> {
             names.insert(format!("{root} {subcommand}"));
         }
     }
+    for command in RECOVERED_TOOLKIT_COMMANDS {
+        names.insert((*command).to_string());
+    }
     names
 }
 
@@ -32,7 +38,7 @@ fn matrix_artifact_exists_and_covers_every_inventoried_path_exactly_once() {
         "capability matrix artifact must not be empty"
     );
     let inventory = inventory_paths();
-    assert_eq!(inventory.len(), 431, "inventory union must stay 431 paths");
+    assert_eq!(inventory.len(), 434, "inventory union must stay 434 paths");
 
     let mut seen = BTreeSet::new();
     let mut extras = Vec::new();
@@ -65,7 +71,7 @@ fn matrix_artifact_exists_and_covers_every_inventoried_path_exactly_once() {
         missing.is_empty(),
         "inventoried paths without a matrix row: {missing:?}"
     );
-    assert_eq!(CAPABILITY_MATRIX.len(), 431);
+    assert_eq!(CAPABILITY_MATRIX.len(), 434);
 }
 
 #[test]
@@ -169,8 +175,8 @@ fn matrix_class_counts_pin_the_routing_gap() {
     // Ten general/object paths move fail_closed_502 -> local_database: both
     // native comment spellings, OID, BROADCAST_EVENT, SHOW, REPORT, all three
     // TREE renderings and durable NEW object creation.
-    assert_eq!(class_count(RoutingClass::Physical), 230);
-    assert_eq!(class_count(RoutingClass::LocalDatabase), 199);
+    assert_eq!(class_count(RoutingClass::Physical), 232);
+    assert_eq!(class_count(RoutingClass::LocalDatabase), 200);
     assert_eq!(class_count(RoutingClass::FailClosed502), 0);
     assert_eq!(class_count(RoutingClass::Obsolete400), 2);
     // Rejected4xx is empty by construction today (arity-gated 4xx readings
@@ -178,7 +184,7 @@ fn matrix_class_counts_pin_the_routing_gap() {
     // so drift is caught.
     assert_eq!(class_count(RoutingClass::Rejected4xx), 0);
     let total: usize = counts.values().sum();
-    assert_eq!(total, 431);
+    assert_eq!(total, 434);
 }
 
 #[test]
@@ -1248,7 +1254,7 @@ fn net_lifecycle_rows_match_sanitized_build_2001_evidence_and_residuals() {
 #[test]
 fn supplement_pins_non_inventoried_service_commands() {
     // Inventory-relative bound: CAPABILITY_MATRIX covers exactly the manual
-    // inventory universe (431 rows, asserted above). The supplement below
+    // inventory universe (434 rows, asserted above). The supplement below
     // is the explicit, separately-asserted list of known service commands
     // handled by Service::handle that have no inventoried path — not a
     // second inventory. Each arm was verified to exist in handle()

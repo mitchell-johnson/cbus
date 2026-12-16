@@ -731,6 +731,9 @@ pub(crate) const CMQTT_DEFINED_FLOORS: &[(&str, CgateAccessLevel)] = &[
     ("UNIT READMEM", CgateAccessLevel::Program),
     ("CMQTT LABELS", CgateAccessLevel::Monitor),
     ("CMQTT CAPABILITIES", CgateAccessLevel::Connect),
+    ("ID", CgateAccessLevel::Monitor),
+    ("SEND", CgateAccessLevel::Program),
+    ("START_BACKGROUND_JOB", CgateAccessLevel::Clipsal),
 ];
 
 /// Native-observed floor, else the documented cmqttd floor for a path that

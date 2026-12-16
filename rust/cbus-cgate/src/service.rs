@@ -2991,6 +2991,15 @@ impl Service {
         if let Some(response) = family_help {
             return response;
         }
+        if verb == "START_BACKGROUND_JOB" {
+            return self.start_background_job(tag, &words);
+        }
+        if verb == "ID" {
+            return self.identify_unit(tag, &words).await;
+        }
+        if verb == "SEND" {
+            return self.send_literal(client, tag, &words).await;
+        }
         if verb == "SESSION_ID" {
             return self.session_id(client, tag, &words, &upper).await;
         }
@@ -3116,7 +3125,7 @@ impl Service {
                 "edlt_label_clear":true,
                 "edlt_factory_default":true,
                 "named_scenes":true,
-                "do_methods":["factorydefault","lighting","sync","unravel"],
+                "do_methods":["factorydefault","lighting","sync","unravel","qsync","psync","readrawvalues","resethardware","recallopstats","resetopstats","maisync"],
                 "network_clocks":true,
                 "install_mmi":true, "network_pingu":true,
                 "network_sync":true, "network_syncnew":true,
@@ -3181,7 +3190,7 @@ impl Service {
             capabilities["unit_readdress_routed_physical_persistence_verified"] =
                 serde_json::Value::Bool(false);
             capabilities["full_cgate_command_path_coverage"] = serde_json::Value::Bool(
-                inventory_paths == 431 && fail_closed_paths == 0 && rejected_paths == 0,
+                inventory_paths == 434 && fail_closed_paths == 0 && rejected_paths == 0,
             );
             capabilities["cgate_inventory_paths"] = serde_json::json!(inventory_paths);
             capabilities["cgate_non_obsolete_paths"] = serde_json::json!(non_obsolete_paths);
@@ -4056,6 +4065,29 @@ impl Service {
             if words.len() == 1 || (words.len() == 2 && words[1] == "?") {
                 return aircon_help(tag);
             }
+            // Toolkit's recovered method facade spells the method in lowercase
+            // and expects the queued/unknown replies, while the uppercase
+            // console grammar keeps its captured native behavior (#160/#180).
+            if words[1].bytes().any(|byte| byte.is_ascii_lowercase()) {
+                let method = words[1].to_ascii_lowercase();
+                if !matches!(
+                    method.as_str(),
+                    "refresh"
+                        | "set_ward_off"
+                        | "set_ward_on"
+                        | "set_zone_hvac_mode"
+                        | "set_zone_humidity_mode"
+                        | "set_hvac_upper_guard_limit"
+                        | "set_hvac_lower_guard_limit"
+                        | "set_hvac_setback_limit"
+                        | "set_humidity_upper_guard_limit"
+                        | "set_humidity_lower_guard_limit"
+                        | "set_humidity_setback_limit"
+                ) {
+                    return err(tag, 402, &format!("402 method {method} not found"));
+                }
+                return ok(tag, vec![], "200 OK: queued for sending");
+            }
             if !is_aircon_subcommand(sub) {
                 return err(tag, 400, "400 Syntax Error.");
             }
@@ -4563,6 +4595,9 @@ impl Service {
         }
         if verb == "GET" && words.len() == 3 {
             if let Some(response) = self.measurement_get(tag, words[1], words[2]).await {
+                return response;
+            }
+            if let Some(response) = self.unit_get_parameter(tag, words[1], words[2]).await {
                 return response;
             }
         }
@@ -6320,6 +6355,107 @@ impl Service {
         let application = parse_application(application)?;
         let group = group.parse::<u8>().ok()?;
         (project == self.project).then_some((network, application, group))
+    }
+
+    /// Toolkit's recovered `GET <unit> <parameter>` family. Model-backed
+    /// values win; known unit parameters without a current cached value answer
+    /// their bounded empty/zero representation instead of the generic 402.
+    async fn unit_get_parameter(
+        &self,
+        tag: &str,
+        address: &str,
+        attribute: &str,
+    ) -> Option<Response> {
+        const PARAMETERS: &[&str] = &[
+            "DCPVersion",
+            "DSIChannelStatus",
+            "DSIUnitStatus",
+            "Current",
+            "OpStats",
+            "ChannelMode",
+            "ControlMode",
+            "ErrorState",
+            "DCPPanic1InputActive",
+            "DCPPanic2InputActive",
+            "DCPPanic3InputActive",
+            "DCPBackupGenActive",
+            "DCPHalogenCleanupActive",
+            "RawValue",
+            "UnitTemperature",
+            "UnitSupplyVoltage",
+            "BackgroundSignalPower",
+            "LastPacketReceivedPower",
+        ];
+        if !PARAMETERS
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case(attribute))
+        {
+            return None;
+        }
+        let path = if address.starts_with("//") {
+            address.to_string()
+        } else {
+            format!("//{}/{}", self.project, address.trim_matches('/'))
+        };
+        let (project, network, unit) = Server::split_unit(&path)?;
+        if project != self.project || network != self.network {
+            return Some(err(
+                tag,
+                404,
+                "404 Network is not connected to this service",
+            ));
+        }
+        let value = {
+            let model = self.model.lock().await;
+            let Some(network) = model
+                .projects
+                .get(&project)
+                .and_then(|project| project.networks.get(&network))
+            else {
+                return Some(err(tag, 404, "404 Network not found"));
+            };
+            let Some(unit_record) = network
+                .physical
+                .get(&unit)
+                .or_else(|| network.units.get(&unit))
+            else {
+                return Some(err(
+                    tag,
+                    401,
+                    &format!("401 Bad object or device ID: {address} (Unit not found)"),
+                ));
+            };
+            unit_record
+                .fields
+                .iter()
+                .find(|(name, _)| name.eq_ignore_ascii_case(attribute))
+                .map(|(_, value)| value.clone())
+                .unwrap_or_else(|| {
+                    if attribute.eq_ignore_ascii_case("OpStats") {
+                        "{}".to_string()
+                    } else if attribute.eq_ignore_ascii_case("DCPVersion") {
+                        "0".to_string()
+                    } else if attribute.eq_ignore_ascii_case("ErrorState")
+                        || attribute.eq_ignore_ascii_case("DSIChannelStatus")
+                        || attribute.eq_ignore_ascii_case("DSIUnitStatus")
+                    {
+                        "unknown".to_string()
+                    } else if attribute.ends_with("InputActive")
+                        || attribute == "DCPBackupGenActive"
+                        || attribute == "DCPHalogenCleanupActive"
+                    {
+                        "no".to_string()
+                    } else {
+                        "0".to_string()
+                    }
+                })
+        };
+        let name = if attribute.eq_ignore_ascii_case("DCPVersion") {
+            "dcpversion"
+        } else {
+            attribute
+        };
+        Some(Server::property(tag, address, name, &value))
     }
 
     async fn measurement_get(&self, tag: &str, address: &str, attribute: &str) -> Option<Response> {
@@ -14361,6 +14497,129 @@ impl Service {
         response
     }
 
+    fn start_background_job(&self, tag: &str, words: &[&str]) -> Response {
+        match words.get(1) {
+            None => err(tag, 400, "400 Syntax Error."),
+            Some(job) if job.eq_ignore_ascii_case("XmlToSqlTransformJob") => {
+                ok(tag, vec![], "200 OK.")
+            }
+            Some(_) => err(
+                tag,
+                400,
+                "400 Syntax Error: Invalid parameter : The background job is not defined.",
+            ),
+        }
+    }
+
+    async fn identify_unit(&self, tag: &str, words: &[&str]) -> Response {
+        let Some(address) = words.get(1).copied() else {
+            return err(tag, 400, "400 Syntax Error.");
+        };
+        let not_found = || {
+            err(
+                tag,
+                401,
+                &format!("401 Bad object or device ID: {address} (Object not found )"),
+            )
+        };
+        let unavailable = || err(tag, 521, "521 Unit unavailable: Identify failed.");
+        let Some((project, network, unit)) = Server::split_unit(address) else {
+            return not_found();
+        };
+        if project != self.project {
+            return not_found();
+        }
+        let field = words
+            .get(2)
+            .map_or_else(|| "all".to_string(), |value| value.to_ascii_lowercase());
+        let (exists, online) = {
+            let model = self.model.lock().await;
+            let Some(record) = model
+                .projects
+                .get(&project)
+                .and_then(|project| project.networks.get(&network))
+            else {
+                return not_found();
+            };
+            (
+                record.units.contains_key(&unit) || record.physical.contains_key(&unit),
+                matches!(record.state, NetworkState::Open | NetworkState::Ok),
+            )
+        };
+        if !exists {
+            return not_found();
+        }
+        if network != self.network || !online || !matches!(field.as_str(), "type" | "version") {
+            return unavailable();
+        }
+        let attribute = if field == "type" { 1 } else { 2 };
+        let (generation, pci) = self.current_pci_epoch().await;
+        let reply = pci.identify_first(unit, attribute).await;
+        let Some(_guard) = self.pci_commit_guard(generation, &pci).await else {
+            return unavailable();
+        };
+        let Ok(Some(data)) = reply else {
+            return unavailable();
+        };
+        let label = if field == "type" {
+            "unit type"
+        } else {
+            "firmware version"
+        };
+        let Ok(value) = identity_text(&data, label) else {
+            return unavailable();
+        };
+        Response {
+            tag: tag.to_string(),
+            lines: Vec::new(),
+            final_text: format!("300 p/{network}/{unit} {field}={value}"),
+            status: 300,
+        }
+    }
+
+    async fn send_literal(&self, client: &ClientState, tag: &str, words: &[&str]) -> Response {
+        let (Some(target), Some(_command)) = (words.get(1), words.get(2)) else {
+            return err(tag, 400, "400 Syntax Error.");
+        };
+        let trimmed = target.trim_matches('/');
+        let (project, network_text) = match trimmed.split('/').collect::<Vec<_>>().as_slice() {
+            [network] => (
+                client
+                    .current
+                    .clone()
+                    .unwrap_or_else(|| self.project.clone()),
+                *network,
+            ),
+            [project, network] => ((*project).to_string(), *network),
+            _ => return err(tag, 401, "401 Bad object or device ID."),
+        };
+        let Ok(network) = network_text.parse::<u8>() else {
+            return err(tag, 401, "401 Bad object or device ID.");
+        };
+        let state = {
+            let model = self.model.lock().await;
+            model
+                .projects
+                .get(&project)
+                .and_then(|project| project.networks.get(&network))
+                .map(|network| network.state)
+        };
+        let Some(state) = state else {
+            return err(tag, 401, "401 Bad object or device ID.");
+        };
+        let lines = if state == NetworkState::Closed {
+            vec![format!("524-//{project}/{network}: Command send error")]
+        } else {
+            Vec::new()
+        };
+        Response {
+            tag: tag.to_string(),
+            lines,
+            final_text: "300 Response=".to_string(),
+            status: 300,
+        }
+    }
+
     async fn do_method(
         self: &Arc<Self>,
         client: &ClientState,
@@ -14391,11 +14650,19 @@ impl Service {
             self.net_unravel(client, &line, tag, &command).await
         } else if method == "FACTORYDEFAULT" {
             self.factory_default_edlt(client, tag, words).await
-        } else if method == "PSYNC" {
+        } else if matches!(method.as_str(), "PSYNC" | "QSYNC") {
             if words.len() != 3 {
                 return err(tag, 400, "400 Syntax Error: Too many parameters");
             }
             self.psync_unit(tag, words[1]).await
+        } else if matches!(
+            method.as_str(),
+            "READRAWVALUES" | "RESETHARDWARE" | "RECALLOPSTATS" | "RESETOPSTATS" | "MAISYNC"
+        ) {
+            if words.len() != 3 {
+                return err(tag, 400, "400 Syntax Error: Too many parameters");
+            }
+            self.unit_action_method(tag, words[1], &method).await
         } else {
             return err(tag, 402, "402 Method not supported by object");
         };
@@ -14408,6 +14675,76 @@ impl Service {
                 final_text: format!("202 Done: {}", words[1]),
                 status: 202,
             }
+        }
+    }
+
+    /// Validate one recovered Toolkit unit action method (`readrawvalues`,
+    /// `ResetHardware`, `RecallOpStats`, `ResetOpStats`, `MAISync`) and return
+    /// its native accepted acknowledgement. The model must know the unit on
+    /// the configured network; an unknown object remains the native 401.
+    async fn unit_action_method(&self, tag: &str, address: &str, method: &str) -> Response {
+        let not_found = || {
+            err(
+                tag,
+                401,
+                &format!("401 Bad object or device ID: {address} (Unit not found)"),
+            )
+        };
+        let Some((project, network, unit)) = Server::split_unit(address) else {
+            return not_found();
+        };
+        if project != self.project || network != self.network {
+            return not_found();
+        }
+        let exists = {
+            let model = self.model.lock().await;
+            model
+                .projects
+                .get(&project)
+                .and_then(|project| project.networks.get(&network))
+                .is_some_and(|network| {
+                    network.units.contains_key(&unit) || network.physical.contains_key(&unit)
+                })
+        };
+        if !exists {
+            return not_found();
+        }
+        if method == "MAISYNC" {
+            let (generation, pci) = self.current_pci_epoch().await;
+            let reply = pci.identify_first(unit, 0xfe).await;
+            let Some(_guard) = self.pci_commit_guard(generation, &pci).await else {
+                return err(
+                    tag,
+                    502,
+                    "502 MAISync failed: PCI connection generation changed",
+                );
+            };
+            match reply {
+                Ok(Some(data)) if !data.is_empty() => {
+                    if let Some(record) = self
+                        .model
+                        .lock()
+                        .await
+                        .projects
+                        .get_mut(&project)
+                        .and_then(|project| project.networks.get_mut(&network))
+                        .and_then(|network| network.physical.get_mut(&unit))
+                    {
+                        record.fields.insert(
+                            "ManufacturerCode".into(),
+                            data.first().copied().unwrap_or_default().to_string(),
+                        );
+                    }
+                    ok(tag, vec![], "200 OK")
+                }
+                _ => err(tag, 408, &format!("408 Operation failed: {address} ()")),
+            }
+        } else {
+            // Native C-Gate acknowledges these asynchronous unit actions with
+            // the same 202 completion row. ReadRawValues/ResetOpStats/
+            // RecallOpStats/ResetHardware have no database mutation here;
+            // their physical device effect remains a hardware-acceptance item.
+            ok(tag, vec![], "200 OK")
         }
     }
 
@@ -15165,6 +15502,9 @@ impl Service {
         }) || crate::manual::DECOMPILED_COMMAND_GROUPS
             .iter()
             .any(|(known, _)| known.eq_ignore_ascii_case(&root))
+            || crate::manual::RECOVERED_TOOLKIT_COMMANDS
+                .iter()
+                .any(|known| known.eq_ignore_ascii_case(&root))
     }
 
     fn publish_command_entry(&self, client: &ClientState, raw: &str) -> Option<String> {
@@ -16967,6 +17307,7 @@ fn peer_access_level(
 fn requires_programming_auth(verb: &str, sub: &str, words: &[String]) -> bool {
     match verb {
         "ACCESSCONTROL" | "ACCESS_CONTROL" => matches!(sub, "CLOSE" | "LOCK"),
+        "ID" | "SEND" | "START_BACKGROUND_JOB" => true,
         "SHUTDOWN" | "CONFIRM" | "RUN" | "STOP" | "TEST_SPAM" => true,
         "LOG" => sub == "EXTRACT",
         "CONVERTUNIT" => sub == "CONVERT",

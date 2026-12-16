@@ -36,13 +36,13 @@ def test_inventory_is_deterministic_and_covers_both_routing_inventories() -> Non
     )
     assert result.returncode == 0, result.stderr
     document = inventory()
-    assert document["counts"]["paths"] == 442
-    assert document["counts"]["primary_paths"] == 431
+    assert document["counts"]["paths"] == 445
+    assert document["counts"]["primary_paths"] == 434
     assert document["counts"]["supplement_paths"] == 11
-    assert len({row["id"] for row in document["contracts"]}) == 442
-    assert len({row["path"] for row in document["contracts"]}) == 442
+    assert len({row["id"] for row in document["contracts"]}) == 445
+    assert len({row["path"] for row in document["contracts"]}) == 445
     assert Counter(row["inventory"] for row in document["contracts"]) == {
-        "primary": 431,
+        "primary": 434,
         "supplement": 11,
     }
     parity.validate_cgate_contract_inventory(
@@ -53,7 +53,7 @@ def test_inventory_is_deterministic_and_covers_both_routing_inventories() -> Non
 def test_resolved_subaxes_are_exactly_counted_without_acceptance_inflation() -> None:
     counts = inventory()["counts"]
     assert counts["subaxis_status"]["selector_grammar.command_path"] == {
-        "resolved": 442
+        "resolved": 445
     }
     # Native fixture adapters: 16 arity, 30 value-domain and 43 envelope
     # subaxes have both accepted and rejected native observations; every
@@ -61,17 +61,17 @@ def test_resolved_subaxes_are_exactly_counted_without_acceptance_inflation() -> 
     assert counts["subaxis_status"]["selector_grammar.argument_arity"] == {
         "partial": 84,
         "resolved": 21,
-        "unresolved": 337,
+        "unresolved": 340,
     }
     assert counts["subaxis_status"]["selector_grammar.value_domains"] == {
         "partial": 70,
         "resolved": 33,
-        "unresolved": 339,
+        "unresolved": 342,
     }
     assert counts["subaxis_status"]["response_event_envelopes.command_envelope"] == {
         "partial": 57,
         "resolved": 45,
-        "unresolved": 340,
+        "unresolved": 343,
     }
     assert counts["declarative_argument_arities"] == 70
 
@@ -88,35 +88,35 @@ def test_resolved_subaxes_are_exactly_counted_without_acceptance_inflation() -> 
     )
     assert known_arities == 70
     assert counts["subaxis_status"]["authorization.programming_gate"] == {
-        "resolved": 398,
+        "resolved": 401,
         "unresolved": 44,
     }
     assert counts["subaxis_status"]["authorization.handler_roles"] == {
-        "unresolved": 442,
+        "unresolved": 445,
     }
     assert counts["axis_status"]["authorization"] == {
-        "partial": 442,
+        "partial": 445,
     }
     assert counts["subaxis_status"]["effects_routing.routing_class"] == {
-        "resolved": 442
+        "resolved": 445
     }
     assert counts["subaxis_status"]["effects_routing.physical_io_boundary"] == {
-        "resolved": 442
+        "resolved": 445
     }
     assert counts["subaxis_status"][
         "implementation_acceptance.functional_acceptance"
-    ] == {"unresolved": 442}
+    ] == {"unresolved": 445}
     assert counts["axis_status"]["target_forms"] == {
         "resolved": 5,
-        "unresolved": 437,
+        "unresolved": 440,
     }
     assert counts["subaxis_status"]["session_states.selection_and_locks"] == {
         "resolved": 5,
-        "unresolved": 437,
+        "unresolved": 440,
     }
     assert counts["subaxis_status"]["effects_routing.state_effect"] == {
         "resolved": 9,
-        "unresolved": 433,
+        "unresolved": 436,
     }
 
 
@@ -729,7 +729,7 @@ def test_packaged_register_binds_every_scope_row_to_the_inventory() -> None:
         cgate_contract_inventory=contracts,
         cgate_contract_raw=contract_raw,
     )
-    assert report["cgate_contracts"]["paths"] == 442
+    assert report["cgate_contracts"]["paths"] == 445
     assert report["cgate_contracts"]["subaxis_status"] == contracts["counts"][
         "subaxis_status"
     ]
@@ -761,7 +761,7 @@ def test_contract_inventory_bytes_are_digest_bound_by_the_register() -> None:
     assert register["source_digests"]["cgate_contract_inventory"] == sha256(
         raw
     ).hexdigest()
-    changed_raw = raw.replace(b'"paths": 442', b'"paths": 443', 1)
+    changed_raw = raw.replace(b'"paths": 445', b'"paths": 446', 1)
     changed = json.loads(changed_raw)
     with pytest.raises(ValueError, match="fixed counts changed"):
         parity.validate_cgate_contract_inventory(changed, raw=changed_raw)

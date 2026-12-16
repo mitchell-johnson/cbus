@@ -288,8 +288,8 @@ def capability_paths() -> tuple[list[dict], list[dict]]:
         ]
 
     primary, supplement = rows(primary_text), rows(supplement_text)
-    if len(primary) != 431:
-        raise ValueError(f"Expected 431 primary C-Gate paths, found {len(primary)}")
+    if len(primary) != 434:
+        raise ValueError(f"Expected 434 primary C-Gate paths, found {len(primary)}")
     return primary, supplement
 
 
@@ -362,8 +362,8 @@ def cgate_contract_inventory(
         if sources.get(source_name) != {"sha256": source_digest}:
             raise ValueError(f"C-Gate contract source changed: {source_name}")
     contracts = inventory.get("contracts")
-    if not isinstance(contracts, list) or len(contracts) != 442:
-        raise ValueError("C-Gate contract inventory requires exactly 442 contracts")
+    if not isinstance(contracts, list) or len(contracts) != 445:
+        raise ValueError("C-Gate contract inventory requires exactly 445 contracts")
     matrix_rows = {
         row["path"]: (kind, row)
         for kind, paths in (("primary", primary_paths), ("supplement", supplement_paths))
@@ -449,8 +449,8 @@ def cgate_contract_inventory(
         raise ValueError("C-Gate contract paths differ from the capability matrix")
     counts = inventory.get("counts")
     expected_counts = {
-        "paths": 442,
-        "primary_paths": 431,
+        "paths": 445,
+        "primary_paths": 434,
         "supplement_paths": 11,
         "declarative_argument_arities": 70,
         "public_help_syntax_hashes": 209,

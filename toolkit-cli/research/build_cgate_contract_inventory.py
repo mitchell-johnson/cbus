@@ -473,9 +473,9 @@ def capability_paths() -> tuple[list[dict], list[dict]]:
 
     primary = rows(primary_text, "primary")
     supplement = rows(supplement_text, "supplement")
-    if len(primary) != 431 or len(supplement) != 11:
+    if len(primary) != 434 or len(supplement) != 11:
         raise ValueError(
-            f"Expected 431 primary and 11 supplement paths, found "
+            f"Expected 434 primary and 11 supplement paths, found "
             f"{len(primary)} and {len(supplement)}"
         )
     paths = [row["path"] for row in primary + supplement]

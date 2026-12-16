@@ -82,6 +82,16 @@
       },
       "digest": "35e1617bc4a2b234df06b719b53126cf339f2d1fdfbc53730f6fc549c50c5590",
       "reason": "Regenerated pinned EXE/MAP census excludes exactly 53 scalar OnColor properties on the two proven LED classes, retaining unknown-class and genuine event candidates. Event count changes from 1892 to 1839; no functional obligation is removed or accepted by this inventory correction."
+    },
+    {
+      "version": "provisional-2026-12-17.1",
+      "counts": {
+        "obligations": 490,
+        "scope_items": 22106,
+        "workflows": 28
+      },
+      "digest": "81592678ee7f8d73dd049f09dccc69326d0e3d274009e15a6f66d7c748a3d296",
+      "reason": "Added the three recovered Toolkit command roots ID, SEND and START_BACKGROUND_JOB as primary capability-matrix contracts for issue #180, adding three scope items and three obligations (primary paths 431->434, scope items 22103->22106, obligations 487->490)."
     }
   ]
 }
