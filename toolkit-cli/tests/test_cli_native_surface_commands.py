@@ -107,6 +107,14 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
             self.assertTrue(result["cgate_accepted"])
             self.assertTrue(result["durable_override_intended"])
 
+    def test_config_obset_accepts_native_200_ok_completion(self):
+        with peer([[b"[1] 200 OK.\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "config", "obset", "cgate", "event-millis", "250")
+        self.assertEqual(sent, [b"[1] config obset cgate event-millis 250\r\n"])
+        self.assertTrue(result["cgate_accepted"])
+        self.assertTrue(result["durable_override_intended"])
+        self.assertEqual(result["response"], "200 OK.")
+
     def test_config_obset_single_token_value_is_enforced(self):
         process = subprocess.run(
             [sys.executable, "-m", "cbus_toolkit", "cgate",
@@ -160,6 +168,17 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
             self.assertEqual(sent, [b"[1] port probe COM1\r\n"])
             self.assertEqual(failure["cgate_accepted"], False)
             self.assertEqual(failure["reply_classification"], classification)
+
+    def test_port_probe_accepts_native_probe_succeeded_text(self):
+        for text in (
+            b"230 Probe succeeded: C-Bus network detected (PCIserial=12345678 1234 )",
+            b"230 Probe succeeded: C-Bus network detected (PCIserial=)",
+        ):
+            with self.subTest(text=text), peer([[b"[1] " + text + b"\r\n"]]) as ((host, port), sent):
+                result = self.cli(host, port, "port", "probe", "socket", "127.0.0.1:10001")
+            self.assertEqual(sent, [b"[1] port probe socket 127.0.0.1:10001\r\n"])
+            self.assertTrue(result["cgate_accepted"])
+            self.assertEqual(result["response"], "230 " + text[4:].decode())
 
     def test_port_probe_accepts_native_two_token_form(self):
         cases = (
@@ -272,6 +291,20 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
         self.assertFalse(result["device_effects_verified"])
         self.assertFalse(result["automatic_replay"])
 
+    def test_unit_do_readrawvalues_accepts_native_done_object_text(self):
+        with peer([[b"[1] 202 Done: //TEST/254/p/22\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "unit-do", "//TEST/254/p/22", "readrawvalues")
+        self.assertEqual(sent, [b"[1] DO //TEST/254/p/22 readrawvalues\r\n"])
+        self.assertTrue(result["cgate_accepted"])
+        self.assertEqual(result["response"], "202 Done: //TEST/254/p/22")
+
+    def test_unit_reset_hardware_accepts_native_done_object_text(self):
+        with peer([[b"[1] 202 Done: //TEST/254/p/22\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "unit-reset-hardware", "//TEST/254/p/22", "--request")
+        self.assertEqual(sent, [b"[1] DO //TEST/254/p/22 ResetHardware\r\n"])
+        self.assertTrue(result["cgate_accepted"])
+        self.assertEqual(result["response"], "202 Done: //TEST/254/p/22")
+
     def test_unit_do_unmodeled_fails_closed(self):
         with peer([[b"[1] 200 OK.\r\n"]]) as ((host, port), sent):
             failure = self.cli_failure(host, port, "unit-do", "//TEST/254/p/22", "readrawvalues")
@@ -319,6 +352,18 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
             self.assertEqual(result["attribute"], attribute)
             self.assertTrue(result["cgate_accepted"])
             self.assertFalse(result["device_effects_verified"])
+
+    def test_id_accepts_native_network_unit_row(self):
+        for attribute, value, body in (
+            ("type", "KEYE1", b"300 p/254/20 type=KEYE1"),
+            ("version", "2.5.00", b"300 p/254/20 version=2.5.00"),
+        ):
+            with self.subTest(attribute=attribute), peer([[b"[1] " + body + b"\r\n"]]) as ((host, port), sent):
+                result = self.cli(host, port, "id", "//TEST/254/p/20", attribute)
+            self.assertEqual(sent, [b"[1] ID //TEST/254/p/20 " + attribute.encode() + b"\r\n"])
+            self.assertEqual(result["attribute"], attribute)
+            self.assertEqual(result["value"], value)
+            self.assertTrue(result["cgate_accepted"])
 
     def test_id_classifies_the_recovered_error_statuses(self):
         cases = (

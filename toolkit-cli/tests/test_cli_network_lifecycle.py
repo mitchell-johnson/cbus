@@ -70,19 +70,21 @@ class ToolkitSurfaceCLITests(unittest.TestCase):
         self.assertFalse(result["device_effects_verified"])
         self.assertFalse(result["automatic_replay"])
 
-    def test_network_flush_refuses_sync_in_progress_and_unmodeled(self):
-        cases = (
-            ([b"[1] 459 flush failed, sync in progress\r\n"], "recorded"),
-            ([b"[1] 200 OK.\r\n"], "unmodeled"),
-        )
-        for reply, classification in cases:
-            with self.subTest(reply=reply), peer([reply]) as ((host, port), sent):
-                failure = self.cli_failure(host, port, "network", "flush", "//TEST/254")
-            self.assertEqual(sent, [b"[1] NET FLUSH //TEST/254\r\n"])
-            self.assertFalse(failure["cgate_accepted"])
-            self.assertEqual(failure["reply_classification"], classification)
-            self.assertTrue(failure["sent"])
-            self.assertFalse(failure["automatic_replay"])
+    def test_network_flush_refuses_sync_in_progress(self):
+        with peer([[b"[1] 459 flush failed, sync in progress\r\n"]]) as ((host, port), sent):
+            failure = self.cli_failure(host, port, "network", "flush", "//TEST/254")
+        self.assertEqual(sent, [b"[1] NET FLUSH //TEST/254\r\n"])
+        self.assertFalse(failure["cgate_accepted"])
+        self.assertEqual(failure["reply_classification"], "recorded")
+        self.assertTrue(failure["sent"])
+        self.assertFalse(failure["automatic_replay"])
+
+    def test_network_flush_accepts_native_200_ok_completion(self):
+        with peer([[b"[1] 200 OK.\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "network", "flush", "//TEST/254")
+        self.assertEqual(sent, [b"[1] NET FLUSH //TEST/254\r\n"])
+        self.assertTrue(result["cgate_accepted"])
+        self.assertEqual(result["response"], "200 OK.")
 
     def test_flush_statusless_fragment_fails_without_claiming_success(self):
         with peer([[b"[1] flush failed, sync in progress\r\n"]]) as ((host, port), sent):
@@ -106,8 +108,15 @@ class ToolkitSurfaceCLITests(unittest.TestCase):
         self.assertFalse(result["automatic_replay"])
         self.assertFalse(result["project_save_verified"])
 
-    def test_network_delete_unmodeled_reply_fails_closed_without_replay(self):
+    def test_network_delete_accepts_native_200_ok_completion(self):
         with peer([[b"[1] 200 OK.\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "network", "delete", "//TEST/254")
+        self.assertEqual(sent, [b"[1] NET DELETE //TEST/254\r\n"])
+        self.assertTrue(result["cgate_accepted"])
+        self.assertEqual(result["response"], "200 OK.")
+
+    def test_network_delete_unmodeled_reply_fails_closed_without_replay(self):
+        with peer([[b"[1] 201 unexpected\r\n"]]) as ((host, port), sent):
             failure = self.cli_failure(host, port, "network", "delete", "//TEST/254")
         self.assertEqual(sent, [b"[1] NET DELETE //TEST/254\r\n"])
         self.assertIn("unmodeled", json.dumps(failure))

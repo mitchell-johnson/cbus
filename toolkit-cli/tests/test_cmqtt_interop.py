@@ -9,11 +9,12 @@ import re
 import socket
 import subprocess
 import sys
+import threading
 import time
 
 import pytest
 from cbus_toolkit.cgate import CGateClient
-from cbus_toolkit.simulator import PCISimulator
+from cbus_toolkit.simulator import PCISimulator, UnitState, default_units
 from test_cmqtt import memory
 
 
@@ -278,3 +279,194 @@ def test_real_cli_network_diagnose_through_cmqttd(tmp_path):
                 process.terminate()
                 try: process.wait(timeout=5)
                 except subprocess.TimeoutExpired: process.kill(); process.wait(timeout=5)
+
+
+@pytest.mark.skipif(BIN is None, reason='Build the Rust cmqttd binary to run cross-language hardware-service tests')
+def test_real_cli_typed_cgate_commands_against_cmqttd(tmp_path):
+    """Every typed `cbus-toolkit cgate` workflow end to end (#182).
+
+    The fixture is a live cmqttd sharing one scripted PCI with the CLI.  It
+    covers the recovered typed families the #182 report listed as blocked
+    (ID, DO readrawvalues, GET parameters, CONFIG on the cgate global object,
+    project/network list shapes) plus port list/probe and the remaining typed
+    surface.  Physical-only KFI responder reads stay in the conformance lane's
+    recorded skips; no test claims a physical device effect.
+    """
+    from cbus_toolkit.native_commands import UNIT_GET_PARAMETERS
+    units = [unit for unit in default_units() if unit.address == 16]
+    units.append(UnitState(
+        20,
+        {
+            1: b'KEYE1   ',
+            2: b'2.5.00  ',
+            4: bytes.fromhex('38FFFFFFFF18B10616A20005'),
+            0x10: bytes.fromhex('030000FF'),
+        },
+        {0: b'\x41\x00\x00', 1: b'\x42\x00'},
+        {0: 0x41, 1: 0x42},
+        mmi_state=2,
+    ))
+    sim = InitializedPCI(
+        units, profile='captured', command_checksum=True,
+        state_path=tmp_path / 'pci-state.json',
+    )
+    project = tmp_path / 'project.xml'
+    project.write_text(
+        '<Installation><Project><TagName>TEST</TagName>'
+        '<Network><TagName>Local</TagName><Address>254</Address>'
+        '<Interface><InterfaceType>CNI</InterfaceType>'
+        '<InterfaceAddress>127.0.0.1:10001</InterfaceAddress></Interface>'
+        '<Unit><Address>16</Address><TagName>Local Interface</TagName>'
+        '<UnitName>Local Interface</UnitName><UnitType>PC_CNIED</UnitType>'
+        '<FirmwareVersion>5.5.00</FirmwareVersion></Unit>'
+        '<Unit><Address>20</Address><TagName>Lounge</TagName>'
+        '<UnitName>Lounge</UnitName></Unit>'
+        '</Network></Project></Installation>'
+    )
+    with socket.socket() as broker, sim.running() as pci:
+        broker.bind(('127.0.0.1', 0))
+        broker.listen(1)
+        log_path = tmp_path / 'typed-cli-daemon.log'
+        with log_path.open('w') as log:
+            process = subprocess.Popen([
+                str(BIN), '--tcp', f'{pci[0]}:{pci[1]}',
+                '--broker-address', '127.0.0.1', '--broker-port', str(broker.getsockname()[1]),
+                '--broker-disable-tls', '--timesync', '0', '--status-resync', '0',
+                '--project-file', str(project), '--cgate-bind', '127.0.0.1:0',
+                '--cgate-state', str(tmp_path / 'state.json'),
+            ], stdout=subprocess.DEVNULL, stderr=log)
+            try:
+                deadline = time.monotonic() + 10
+                port = None
+                while time.monotonic() < deadline:
+                    output = log_path.read_text(encoding='utf-8')
+                    match = re.search(r'C-Gate service listening on 127\.0\.0\.1:(\d+)', output)
+                    if match:
+                        port = match[1]
+                        break
+                    assert process.poll() is None, output
+                    time.sleep(.02)
+                assert port is not None, output
+                with CGateClient('127.0.0.1', int(port), timeout=30) as client:
+                    assert client.command('NET SYNC //TEST/254').code == 200
+
+                def cli(*arguments):
+                    result = subprocess.run([
+                        sys.executable, '-m', 'cbus_toolkit', 'cgate',
+                        '--host', '127.0.0.1', '--port', port, '--timeout', '30',
+                        *map(str, arguments),
+                    ], capture_output=True, text=True, timeout=120)
+                    assert result.returncode == 0, result.stderr + result.stdout
+                    return json.loads(result.stdout)
+
+                value = cli('apiver')
+                assert value['accepted'] and value['cgate_accepted']
+
+                value = cli('project', 'list')
+                assert value['status'] == 123
+                assert any('project=TEST' in row for row in value['lines'])
+                value = cli('project', 'directory')
+                assert value['status'] == 123
+                assert any('project=TEST' in row for row in value['lines'])
+                value = cli('network', 'list')
+                assert value['status'] == 135
+                assert any('project=TEST' in row and '//TEST/254' in row for row in value['lines'])
+                value = cli('network', 'list', '--project', 'TEST')
+                assert value['status'] == 131
+                assert any('network=254' in row for row in value['lines'])
+
+                value = cli('config', 'obget', 'cgate', 'command-port')
+                assert value['cgate_accepted']
+                assert value['response'].startswith('303 command-port=')
+                value = cli('config', 'obset', 'cgate', 'event-millis', '250')
+                assert value['cgate_accepted'] and value['durable_override_intended']
+                assert value['response'] == '200 OK.'
+                value = cli('config', 'obget', 'cgate', 'event-millis')
+                assert value['response'] == '303 event-millis=250'
+
+                for unit, attribute, expected in (
+                    ('16', 'type', 'PC_CNIED'), ('16', 'version', '5.5.00'),
+                    ('20', 'type', 'KEYE1'),
+                ):
+                    value = cli('id', f'//TEST/254/p/{unit}', attribute)
+                    assert value['cgate_accepted']
+                    assert value['value'] == expected
+                    assert value['response'] == (
+                        f'300 p/254/{unit} {attribute}={expected}')
+
+                for parameter in UNIT_GET_PARAMETERS:
+                    value = cli('unit-get', '//TEST/254/p/20', parameter)
+                    assert value['cgate_accepted'], (parameter, value)
+                    assert value['parameter'] == parameter
+                    assert value['response'].startswith('300 ')
+
+                value = cli('unit-do', '//TEST/254/p/20', 'readrawvalues')
+                assert value['cgate_accepted']
+                assert value['response'] == '202 Done: //TEST/254/p/20'
+
+                value = cli('unit-reset-hardware', '//TEST/254/p/20')
+                assert value['planned_command'] == 'DO //TEST/254/p/20 ResetHardware'
+                assert value['request_sent'] is False
+
+                value = cli('project', 'transform-migrate-sql', 'TEST')
+                assert value['cgate_accepted'] and value['status'] == 200
+                assert any('DBVersions match' in row for row in value['rows'])
+                assert value['response'] == '200 OK.'
+
+                value = cli('port', 'list')
+                assert value['cgate_accepted']
+                if value['no_ports']:
+                    assert value['rows'] == []
+                else:
+                    assert value['rows']
+                    assert all(row.startswith('125') for row in value['rows'])
+
+                listener = socket.socket()
+                listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                listener.bind(('127.0.0.1', 0))
+                listener.listen(1)
+                partner_port = listener.getsockname()[1]
+
+                def echo_peer():
+                    try:
+                        connection, _ = listener.accept()
+                    except OSError:
+                        return
+                    with connection:
+                        connection.settimeout(5)
+                        seen = b''
+                        while b'@2104\r' not in seen:
+                            chunk = connection.recv(1024)
+                            if not chunk:
+                                return
+                            seen += chunk
+                        connection.sendall(b'@2104\r')
+                        time.sleep(0.8)
+
+                peer = threading.Thread(target=echo_peer, daemon=True)
+                peer.start()
+                try:
+                    value = cli('port', 'probe', 'socket', f'127.0.0.1:{partner_port}')
+                finally:
+                    listener.close()
+                    peer.join(5)
+                assert value['cgate_accepted']
+                assert value['command'] == f'port probe socket 127.0.0.1:{partner_port}'
+                assert value['response'].startswith(
+                    '230 Probe succeeded: C-Bus network detected (PCIserial=')
+
+                value = cli('project', 'start', 'TEST')
+                assert value['status'] == 200
+                assert value['final'] == '200 OK.'
+
+                value = cli('network', 'flush', '//TEST/254')
+                assert value['cgate_accepted']
+                assert value['response'] == '200 OK.'
+                assert process.poll() is None
+            finally:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)

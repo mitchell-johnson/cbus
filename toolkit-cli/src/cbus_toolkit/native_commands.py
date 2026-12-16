@@ -153,7 +153,9 @@ def config_obset(client, object_path, key, value=None):
 
     Per the maintained CONFIG family, OBSET is a durable internal override;
     a successful receipt reports a local configuration change, never a host
-    or device effect.
+    or device effect. Native C-Gate answers OBSET with `200 OK.` (the
+    recorded native fixture), while the recovered Toolkit mock shape ends on
+    `303`; accept both exact completion forms.
     """
     command = f"config obset {_token(object_path, 'object')} {_token(key, 'key')}"
     if value is not None:
@@ -169,7 +171,11 @@ def _config_result(client, operation, command):
                  fragments=("400 Syntax Error", "401 Bad object or device ID"))
     except RuntimeError as error:
         _transport_refusal(operation, command, error)
-    if response.status == 303:
+    accepted = response.status == 303
+    if (operation == "config-obset" and response.status == 200
+            and response.final.startswith("200 OK")):
+        accepted = True
+    if accepted:
         return {"operation": operation, "command": command, "sent": True,
                 "cgate_accepted": True, "rows": list(response.lines),
                 "response": response.final, "automatic_replay": False,
@@ -267,7 +273,8 @@ def port_probe(client, name, address=None):
                  PORT_PROBE_ERROR_CODES, PORT_PROBE_TEXT_ERROR_FRAGMENTS)
     except RuntimeError as error:
         _transport_refusal(operation, command, error)
-    if response.status == 230 and response.final == "230 ok":
+    if response.status == 230 and (response.final == "230 ok"
+                                    or response.final.startswith("230 Probe succeeded")):
         return {"operation": operation, "command": command, "sent": True,
                 "cgate_accepted": True, "response": response.final,
                 "automatic_replay": False, "device_effects_verified": False}
@@ -363,7 +370,8 @@ def _do_result(client, operation, command, error_provenance=None):
                  fragments=DO_TEXT_ERROR_FRAGMENTS if error_provenance is None else ())
     except RuntimeError as error:
         _transport_refusal(operation, command, error)
-    if response.final == "202 Done":
+    if (response.final == "202 Done"
+            or response.final.startswith("202 Done: ")):
         receipt = {"operation": operation, "command": command, "sent": True,
                    "cgate_accepted": True, "response": response.final,
                    "automatic_replay": False, "device_effects_verified": False,
@@ -400,11 +408,14 @@ def unit_id(client, address, attribute):
                            statusless_fallthrough="Could not read unit ID (reply without a 1xx..6xx status row)")
     rows = list(response.lines)
     final = response.final
-    prefix = f"300 {attribute}="
-    if len(rows) == 1 and final.startswith(prefix):
+    # Native C-Gate answers `300 p/<net>/<unit> <field>=<value>`; the mock
+    # and recovered harness rows use the shorter `300 <field>=<value>` form.
+    match = re.fullmatch(
+        rf"300 (?:p/\d+/\d+ )?{re.escape(attribute)}=(.+)", final)
+    if len(rows) == 1 and match:
         return {"operation": operation, "command": command, "sent": True,
                 "cgate_accepted": True, "attribute": attribute,
-                "value": final[len(prefix):], "response": final,
+                "value": match.group(1), "response": final,
                 "automatic_replay": False, "device_effects_verified": False,
                 "recorded_status_row_layout": "exactly one 300 row"}
     raise NativeCommandError(

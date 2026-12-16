@@ -404,7 +404,7 @@ class NativeNetworks:
                             ("flush failed, sync in progress",))
         except RuntimeError as error:
             _family_transport_refusal(operation, command, error)
-        if response.final == "200 ok":
+        if response.final.lower() in ("200 ok", "200 ok."):
             receipt = _family_receipt()
             receipt.update({"operation": operation, "command": command,
                             "cgate_accepted": True, "response": response.final})
@@ -426,7 +426,7 @@ class NativeNetworks:
             _family_refused(operation, command, error.response, ())
         except RuntimeError as error:
             _family_transport_refusal(operation, command, error)
-        if response.final == "200 ok":
+        if response.final.lower() in ("200 ok", "200 ok."):
             receipt = _family_receipt()
             receipt.update({"operation": operation, "command": command,
                             "cgate_accepted": True, "response": response.final})

@@ -3100,7 +3100,7 @@
         "rust_binaries"
       ],
       "native": "none",
-      "gated_tests": 3,
+      "gated_tests": 4,
       "native_runnable_tests": 0,
       "native_selected_tests": 0,
       "sites": [
@@ -3148,6 +3148,21 @@
           "offline": "unknown",
           "native": "skips",
           "native_resolution": "Rust binaries are provisioned by make check-interop, not by the native gate"
+        },
+        {
+          "scope": "tests/test_cmqtt_interop.py::test_real_cli_typed_cgate_commands_against_cmqttd",
+          "kind": "decorator.skipif",
+          "condition": "BIN is None",
+          "reason": "Build the Rust cmqttd binary to run cross-language hardware-service tests",
+          "environment": [
+            "CBUS_CMQTTD_BIN"
+          ],
+          "categories": [
+            "rust_binaries"
+          ],
+          "offline": "unknown",
+          "native": "skips",
+          "native_resolution": "Rust binaries are provisioned by make check-interop, not by the native gate"
         }
       ],
       "not_native": [
@@ -3158,7 +3173,8 @@
           "tests": [
             "test_real_cli_network_diagnose_through_cmqttd",
             "test_real_cli_programs_direct_physical_parameter_and_freshly_reloads_it",
-            "test_real_cli_reads_all_edlt_labels_through_cmqttd"
+            "test_real_cli_reads_all_edlt_labels_through_cmqttd",
+            "test_real_cli_typed_cgate_commands_against_cmqttd"
           ]
         }
       ]
