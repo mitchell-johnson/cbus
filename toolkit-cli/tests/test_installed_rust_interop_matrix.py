@@ -21,12 +21,13 @@ check-cmqtt-interop: compile
 
 """
 # The mock lane carries the #160 conformance driver's 69 quoted case ids and
-# the Toolkit client reply-shape check; whole modules stay as accepted, so
-# only the lane's required-id count and digest move.
-COUNTS = {"mock": 622, "daemon": 571}
+# the Toolkit client reply-shape check; the daemon lane carries the #180
+# cmqttd conformance driver's 75 quoted case ids. Whole modules stay as
+# accepted, so only the lane's required-id count and digest move.
+COUNTS = {"mock": 622, "daemon": 646}
 DIGESTS = {
     "mock": "5b808fe8994de5e7eca73e881f58ee2abf5aeeddec73b3c9e6f37ba10ffa4682",
-    "daemon": "996292d47b0991c6416e678a501a05b5b09a91144c65b487c3f1d8e814137d08",
+    "daemon": "ba9913d8c9761139f82932b4373c382bacce9d8d192eacb8032bcd73919a1c8c",
 }
 
 
@@ -131,7 +132,7 @@ def test_current_backend_rosters_have_literal_full_digests_and_core_modules(gate
         assert chosen[backend] == configured[backend]
     assert len(configured["mock"]["whole_modules"]) == 1
     assert len(configured["daemon"]["whole_modules"]) == 6
-    assert sum(len(plan["required_ids"]) for plan in configured.values()) == 1193
+    assert sum(len(plan["required_ids"]) for plan in configured.values()) == 1268
     # Toolkit 1.18 client reply-shape check runs only against cgate-mock.
     assert [n for n in configured["mock"]["required_ids"] if n.startswith("tests/test_toolkit_client_inventory.py::")] == [
         "tests/test_toolkit_client_inventory.py::test_mock_replies_fit_toolkit_parsers"]

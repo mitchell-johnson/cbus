@@ -1634,7 +1634,7 @@ async fn cgate_mqtt_share_one_connection_and_unknown_levels_are_not_zero() {
         ),
         "{clocks:?}"
     );
-    assert!(clocks.contains("200 OK."), "{clocks:?}");
+    assert!(clocks.contains("200 OK"), "{clocks:?}");
     assert!(
         command(&mut reader, &mut writer, "NET CLOCKS //HARNESS/254 11")
             .await
@@ -1671,7 +1671,7 @@ async fn cgate_mqtt_share_one_connection_and_unknown_levels_are_not_zero() {
         check.contains("120-No units detected at address: 99"),
         "{check:?}"
     );
-    assert!(check.contains("200 OK."), "{check:?}");
+    assert!(check.contains("200 ok"), "{check:?}");
     assert_eq!(sys.pci.connections(), 1);
     drop(sys);
     std::fs::remove_file(path).unwrap();

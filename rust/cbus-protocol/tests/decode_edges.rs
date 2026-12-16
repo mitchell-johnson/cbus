@@ -423,6 +423,33 @@ fn long_bare_reply_is_not_misclassified_by_its_low_address_bits() {
 }
 
 #[test]
+fn bare_four_byte_reply_is_not_misclassified_by_its_low_address_bits() {
+    // IDENTIFY16 returns four payload bytes: 0x85 collides with the
+    // point-to-multipoint address type, so the decoder falls back to the
+    // direct CAL reply form when the addressed parse fails.
+    for checksum in [false, true] {
+        let expected = Some(Packet::PointToPoint {
+            meta: Meta {
+                checksum,
+                priority_class: 2,
+                source_address: None,
+                confirmation: None,
+            },
+            unit_address: 0,
+            bridged: false,
+            hops: vec![],
+            cals: vec![Cal::Reply {
+                parameter: 0x10,
+                data: vec![0x03, 0x00, 0x00, 0xff],
+            }],
+        });
+        let (packet, consumed) = decode_packet(b"8510030000FF69\r\n", checksum, true, true);
+        assert_eq!(consumed, 16, "checksum session {checksum}");
+        assert_eq!(packet, expected, "checksum session {checksum}");
+    }
+}
+
+#[test]
 fn client_confirmation_char_extracted() {
     let (p, consumed) = decode_packet(b"\\053800790149g\r", true, true, false);
     assert_eq!(consumed, 15);

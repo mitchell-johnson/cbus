@@ -253,6 +253,7 @@ jobs:
           --require-module tests/test_cmqtt_programming_methods_interop.py
           --require-module tests/test_cmqtt_dali_commissioning_interop.py
           --require-module tests/test_cmqtt_network_new_cli.py
+          --require-module tests/test_cmqtt_inventory_conformance.py
           --require-module tests/test_cgate_named_database_interop.py
           --require-module tests/test_cgate_barcode_database_interop.py
           --require-module tests/test_cgate_neopro_csv_interop.py

@@ -646,6 +646,29 @@ pub(crate) fn write_bytes(
     Ok(())
 }
 
+/// Replace one controlled virtual file without creating the `.0` backup.
+/// Native `TRANSFORM PROJECT` overwrites its pre-existing output directly and
+/// records no side backup.
+pub(crate) fn replace_bytes_without_backup(
+    model: &mut Server,
+    requested: &str,
+    bytes: Vec<u8>,
+) -> Result<(), String> {
+    let path = controlled_path(model, requested)?;
+    if path.key.is_empty() || path.key == path.root || directory_exists(model, &dir_key(&path.key))
+    {
+        return Err("Is a directory".to_string());
+    }
+    let parent = parent_dir(&path.key, &path.root);
+    if !directory_exists(model, &parent) {
+        return Err("No such file or directory".to_string());
+    }
+    let now = Utc::now().timestamp();
+    model.file_store.insert(path.key.clone(), bytes);
+    model.file_modified.insert(path.key, now);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

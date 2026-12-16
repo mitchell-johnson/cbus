@@ -330,56 +330,73 @@ fn decode_body(
         None
     };
 
-    let mut p = if dp {
-        // DeviceManagementPacket.decode_packet: [param, 0x00, value], len 3
-        let parameter = *rest
-            .first()
-            .ok_or_else(|| DecodeError::new("short DM packet"))?;
-        if *rest
-            .get(1)
-            .ok_or_else(|| DecodeError::new("short DM packet"))?
-            != 0
-        {
-            return Err(DecodeError::new(
-                "second byte of DeviceManagementPacket must be 0",
-            ));
-        }
-        let value = *rest
-            .get(2)
-            .ok_or_else(|| DecodeError::new("short DM packet"))?;
-        if rest.len() != 3 {
-            return Err(DecodeError::new(
-                "Unexpected DeviceManagementPacket payload length",
-            ));
-        }
-        Packet::DeviceManagement {
-            meta: Meta::new(checksum, priority_class),
-            parameter,
-            value,
-        }
-    } else if device_management_cal {
+    if device_management_cal && !dp {
         // Bare CAL return uses compatibility-sensitive consumed accounting:
         // frame-consumed plus the CAL length.
         let (cal, cal_len) = Cal::decode_one(rest)?;
         return Ok((Packet::BareCal(cal), consumed + cal_len));
-    } else if address_type == DAT_POINT_TO_POINT {
-        // Captured OEM programming responses carry a local 01 00 route,
-        // unlike the outgoing 09 00 selector and ordinary bridge lengths.
-        if from_pci && rest.get(1..3) == Some(&[0x01, 0x00]) {
-            let mut direct = vec![rest[0], 0];
-            direct.extend_from_slice(&rest[3..]);
-            decode_pp(&direct, checksum, priority_class, from_pci)?
+    }
+
+    let addressed: Result<Packet, DecodeError> = (|| {
+        if dp {
+            // DeviceManagementPacket.decode_packet: [param, 0x00, value], len 3
+            let parameter = *rest
+                .first()
+                .ok_or_else(|| DecodeError::new("short DM packet"))?;
+            if *rest
+                .get(1)
+                .ok_or_else(|| DecodeError::new("short DM packet"))?
+                != 0
+            {
+                return Err(DecodeError::new(
+                    "second byte of DeviceManagementPacket must be 0",
+                ));
+            }
+            let value = *rest
+                .get(2)
+                .ok_or_else(|| DecodeError::new("short DM packet"))?;
+            if rest.len() != 3 {
+                return Err(DecodeError::new(
+                    "Unexpected DeviceManagementPacket payload length",
+                ));
+            }
+            Ok(Packet::DeviceManagement {
+                meta: Meta::new(checksum, priority_class),
+                parameter,
+                value,
+            })
+        } else if address_type == DAT_POINT_TO_POINT {
+            // Captured OEM programming responses carry a local 01 00 route,
+            // unlike the outgoing 09 00 selector and ordinary bridge lengths.
+            if from_pci && rest.get(1..3) == Some(&[0x01, 0x00]) {
+                let mut direct = vec![rest[0], 0];
+                direct.extend_from_slice(&rest[3..]);
+                decode_pp(&direct, checksum, priority_class, from_pci)
+            } else {
+                decode_pp(rest, checksum, priority_class, from_pci)
+            }
+        } else if address_type == DAT_POINT_TO_MULTIPOINT {
+            decode_pm(rest, checksum, priority_class)
         } else {
-            decode_pp(rest, checksum, priority_class, from_pci)?
+            // PPM and everything else: NotImplementedError
+            Err(DecodeError::new(format!(
+                "Destination address type = 0x{:x}",
+                address_type
+            )))
         }
-    } else if address_type == DAT_POINT_TO_MULTIPOINT {
-        decode_pm(rest, checksum, priority_class)?
-    } else {
-        // PPM and everything else: NotImplementedError
-        return Err(DecodeError::new(format!(
-            "Destination address type = 0x{:x}",
-            address_type
-        )));
+    })();
+
+    let mut p = match addressed {
+        Ok(p) => p,
+        // A bare CAL reply header uses 0x80 | (payload length + 1), which
+        // can collide with the addressed packet types (e.g. IDENTIFY16's
+        // four-byte reply starts 0x85). Prefer an addressed parse when it
+        // succeeds; fall back to the direct CAL stream when it does not.
+        Err(_) if from_pci && !dp => {
+            let packet = decode_direct_cal_reply(raw, checksum, priority_class)?;
+            return Ok((packet, consumed));
+        }
+        Err(error) => return Err(error),
     };
 
     if !from_pci {
@@ -397,6 +414,48 @@ fn decode_body(
         }
     }
     Ok((p, consumed))
+}
+
+/// Decode a direct CAL reply from a PCI (naked CAL stream in the full raw
+/// payload). Units emit checksums even into a checksum-off session; accept a
+/// trailing checksum byte as framing when the session did not strip it.
+fn decode_direct_cal_reply(
+    raw: &[u8],
+    checksum: bool,
+    priority_class: u8,
+) -> Result<Packet, DecodeError> {
+    fn parse(bytes: &[u8]) -> Result<Vec<Cal>, DecodeError> {
+        let mut cals = Vec::new();
+        let mut cal_data = bytes;
+        while !cal_data.is_empty() {
+            let (cal, cal_len) = Cal::decode_one(cal_data)?;
+            cal_data = cal_data.get(cal_len..).unwrap_or(&[]);
+            cals.push(cal);
+        }
+        Ok(cals)
+    }
+    let cals = match parse(raw) {
+        Ok(cals) => cals,
+        Err(error) if !checksum && raw.len() > 1 && crate::common::validate_cbus_checksum(raw) => {
+            match parse(&raw[..raw.len() - 1]) {
+                Ok(cals) => cals,
+                Err(_) => return Err(error),
+            }
+        }
+        Err(error) => return Err(error),
+    };
+    Ok(Packet::PointToPoint {
+        meta: Meta {
+            checksum,
+            priority_class,
+            source_address: None,
+            confirmation: None,
+        },
+        unit_address: 0,
+        bridged: false,
+        hops: vec![],
+        cals,
+    })
 }
 
 /// PointToMultipointPacket.decode_packet

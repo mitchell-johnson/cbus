@@ -189,15 +189,16 @@ fn transform_project(model: &mut Server, tag: &str, words: &[&str]) -> Response 
         return syntax(tag);
     }
     let project = words[index];
-    let stylesheet = words[index + 1];
+    let stylesheet_name = words[index + 1];
     let output = words.get(index + 2).copied().unwrap_or(project);
+    let explicit_output = words.len() == index + 3;
     let (_, source) = match read_with_extension(model, project, ".xml") {
         Ok(value) => value,
         Err(error) => return failed(tag, error),
     };
-    let stylesheet = match file::read_bytes(model, stylesheet) {
+    let stylesheet = match file::read_bytes(model, stylesheet_name) {
         Ok(bytes) => bytes,
-        Err(error) => return failed(tag, error),
+        Err(_) => return failed(tag, "xslt file not found"),
     };
     if let Err(error) = safe_stylesheet(&stylesheet) {
         return failed(tag, error);
@@ -245,9 +246,28 @@ fn transform_project(model: &mut Server, tag: &str, words: &[&str]) -> Response 
     }
     if !test_only {
         let destination = destination_name(output, ".xml");
-        if let Err(error) = file::write_bytes(model, &destination, transformed) {
-            return failed(tag, error);
+        if let Err(error) = file::replace_bytes_without_backup(model, &destination, transformed) {
+            // Native reports the output refusal through the transform family;
+            // preserve illegal-path diagnostics, but map an unavailable
+            // explicit output destination to the recorded permission row.
+            let detail = if explicit_output && !error.contains("Illegal path element") {
+                "No write permission for output file".to_string()
+            } else {
+                error
+            };
+            return failed(tag, detail);
         }
+    }
+    if test_only {
+        return Response {
+            tag: tag.to_string(),
+            lines: vec![
+                "199-Calculated transform list:".to_string(),
+                format!("199-Transform with XSLT file: {stylesheet_name}"),
+            ],
+            final_text: "200 OK.".to_string(),
+            status: 200,
+        };
     }
     ok(tag, vec![], "200 OK.")
 }

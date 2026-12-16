@@ -7933,7 +7933,7 @@ impl Service {
         let _ = self
             .events
             .send(format!("#e# net {target} checkunit {}", words[3]));
-        ok(tag, lines, "200 OK.")
+        ok(tag, lines, "200 ok")
     }
 
     async fn net_unravel(
@@ -15163,7 +15163,7 @@ impl Service {
                 }
             }
         }
-        ok(tag, lines, "200 OK.")
+        ok(tag, lines, "200 OK")
     }
 
     /// `CONFIG SET` changes native admission for subsequent connections now,

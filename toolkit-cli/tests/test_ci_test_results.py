@@ -499,10 +499,11 @@ class NewInteropSelectionTests(unittest.TestCase):
         )
         public_modules = ('tests/test_thermostat_remote_references_backends.py', 'tests/test_thermostat_remote_levels_backends.py', 'tests/test_thermostat_output_groups_backends.py', 'tests/test_thermostat_output_add_backends.py', 'tests/test_thermostat_output_edit_backends.py', 'tests/test_thermostat_output_default_unicode_backends.py', 'tests/test_thermostat_damper_controls_backends.py')
         complete_ids = re.findall(r"'(tests/[^']+::[^']+)'", make)
-        # New owner-temperature and mock-inventory conformance registrations
-        # do not alter inherited identities.
+        # New owner-temperature, mock-inventory and cmqttd conformance
+        # registrations do not alter inherited identities.
         complete_ids = [row for row in complete_ids
                         if not row.startswith(('tests/test_cgate_mock_inventory_conformance.py::',
+                                               'tests/test_cmqtt_inventory_conformance.py::',
                                                'tests/test_thermostat_temperature_owner_backends.py::',
                                                'tests/test_cgl_application_order_backends.py::',
                                                'tests/test_application_copy_safe_backends.py::',
@@ -770,7 +771,7 @@ class NewInteropSelectionTests(unittest.TestCase):
         self.assertEqual(len(set(total)), 5)
         self.assertEqual(hashlib.sha256(('\n'.join(sorted(total)) + '\n').encode()).hexdigest(), 'b14d154114f2583ead0aa02d1f8941dd2e2ea164525597d4cc2d20e17559451d')
         inherited = [n for n in re.findall(r"'(tests/[^']+::[^']+)'", make)
-                     if not n.startswith((module + '::', 'tests/test_cgate_mock_inventory_conformance.py::', 'tests/test_conversion_xml_preservation_backends.py::', 'tests/test_thermostat_zone_controls_backends.py::', 'tests/test_conversion_xml_restart_backends.py::', 'tests/test_toolkit_client_inventory.py::'))]
+                     if not n.startswith((module + '::', 'tests/test_cgate_mock_inventory_conformance.py::', 'tests/test_cmqtt_inventory_conformance.py::', 'tests/test_conversion_xml_preservation_backends.py::', 'tests/test_thermostat_zone_controls_backends.py::', 'tests/test_conversion_xml_restart_backends.py::', 'tests/test_toolkit_client_inventory.py::'))]
         self.assertEqual(len(inherited), 1056)
         self.assertEqual(len(inherited), len(set(inherited)))
         self.assertEqual(hashlib.sha256(('\n'.join(sorted(inherited)) + '\n').encode()).hexdigest(), '3a5b0584311acab115319254599a580f254062391c7b42108fcb93b15ea81a05')
@@ -805,6 +806,7 @@ class NewInteropSelectionTests(unittest.TestCase):
         )
         complete = [row for row in re.findall(r"'(tests/[^']+::[^']+)'", make)
                     if not row.startswith(('tests/test_cgate_mock_inventory_conformance.py::',
+                                               'tests/test_cmqtt_inventory_conformance.py::',
                                            'tests/test_cgl_application_order_backends.py::',
                                            'tests/test_application_copy_safe_backends.py::',
                                            'tests/test_application_safe_set_backends.py::',
@@ -1123,6 +1125,26 @@ class NewInteropSelectionTests(unittest.TestCase):
         for selection in ("offline", "installed-wheel", "cmqttd"):
             other = workflow.split("--selection " + selection + "\n", 1)[1].split(
                 "\n      - name:", 1)[0]
+            self.assertEqual(other.count("--require-module " + module + "\n"), 0)
+
+
+    def test_cmqtt_inventory_conformance_roster_and_audit_row(self):
+        """The #180 cmqttd conformance driver runs in the cmqttd lane and is audited."""
+        root = Path(__file__).resolve().parents[2]
+        make = (root / "toolkit-cli/Makefile").read_text()
+        workflow = (root / ".github/workflows/ci.yml").read_text()
+        module = "tests/test_cmqtt_inventory_conformance.py"
+        self.assertTrue((root / "toolkit-cli" / module).is_file())
+        body = make.split("check-cmqtt-interop: compile\n", 1)[1].split("\n\n", 1)[0]
+        self.assertNotIn("\t\t" + module + " \\\n", body)
+        quoted_ids = re.findall(r"'(tests/test_cmqtt_inventory_conformance\.py::[^']+)'", body)
+        self.assertEqual(len(quoted_ids), 75)
+        self.assertEqual(len(quoted_ids), len(set(quoted_ids)))
+        self.assertIn('\tCBUS_CMQTTD_BIN="$(CMQTTD_BIN)" $(PY) -m pytest \\\n', body)
+        section = workflow.split("--selection cmqttd\n", 1)[1].split("\n      - name:", 1)[0]
+        self.assertEqual(section.count("--require-module " + module + "\n"), 1)
+        for selection in ("offline", "installed-wheel", "cgate-mock"):
+            other = workflow.split("--selection " + selection + "\n", 1)[1].split("\n      - name:", 1)[0]
             self.assertEqual(other.count("--require-module " + module + "\n"), 0)
 
 

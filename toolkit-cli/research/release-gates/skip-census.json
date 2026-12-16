@@ -50,9 +50,9 @@
     "unclassified": "condition the static interpreter cannot attribute"
   },
   "summary": {
-    "test_modules": 936,
+    "test_modules": 937,
     "modules_without_skip_sites": 595,
-    "modules_with_skip_sites": 341,
+    "modules_with_skip_sites": 342,
     "modules_by_category": {
       "cgate_test_host": 136,
       "external_cgate_project": 1,
@@ -66,8 +66,8 @@
       "private_evidence_input": 4,
       "private_vendor_tree": 9,
       "runtime_capability": 6,
-      "rust_binaries": 22,
-      "unclassified": 42,
+      "rust_binaries": 23,
+      "unclassified": 43,
       "unit_specs": 150,
       "vendor_firmware": 4,
       "windows": 12
@@ -75,7 +75,7 @@
     "native_modules": {
       "all": 142,
       "partial": 20,
-      "none": 179
+      "none": 180
     },
     "native_runnable_tests": 261,
     "native_selected_required_tests": 261,
@@ -3159,6 +3159,129 @@
             "test_real_cli_network_diagnose_through_cmqttd",
             "test_real_cli_programs_direct_physical_parameter_and_freshly_reloads_it",
             "test_real_cli_reads_all_edlt_labels_through_cmqttd"
+          ]
+        }
+      ]
+    },
+    "tests/test_cmqtt_inventory_conformance.py": {
+      "categories": [
+        "rust_binaries",
+        "unclassified"
+      ],
+      "native": "none",
+      "gated_tests": 20,
+      "native_runnable_tests": 0,
+      "native_selected_tests": 0,
+      "sites": [
+        {
+          "scope": "tests/test_cmqtt_inventory_conformance.py::CmqttInventoryConformance",
+          "kind": "setUp.call",
+          "condition": "CMQTTD_BIN is None",
+          "reason": "cmqttd binary is not built",
+          "environment": [
+            "CBUS_CMQTTD_BIN"
+          ],
+          "categories": [
+            "rust_binaries"
+          ],
+          "offline": "unknown",
+          "native": "unknown"
+        },
+        {
+          "scope": "tests/test_cmqtt_inventory_conformance.py::CmqttInventoryConformance::test_aircon_uppercase_console_grammar_stays_native",
+          "kind": "body.call",
+          "condition": null,
+          "reason": "physical AIRCON broadcast; the scripted PCI fixture has no HVAC application responder",
+          "environment": [],
+          "categories": [
+            "unclassified"
+          ],
+          "offline": "skips",
+          "native": "skips"
+        },
+        {
+          "scope": "tests/test_cmqtt_inventory_conformance.py::CmqttInventoryConformance::test_label_clearedlt_reports_the_200_ok_row",
+          "kind": "body.call",
+          "condition": null,
+          "reason": "physical eDLT OEM label-clear control; the scripted PCI fixture has no eDLT control responder",
+          "environment": [],
+          "categories": [
+            "unclassified"
+          ],
+          "offline": "skips",
+          "native": "skips"
+        },
+        {
+          "scope": "tests/test_cmqtt_inventory_conformance.py::CmqttInventoryConformance::test_label_kfiget_streams_kfi_continuation_rows_then_the_final_row",
+          "kind": "body.call",
+          "condition": null,
+          "reason": "physical KFISET/KFIGET device-memory sequence; requires a KFI responder on the live PCI peer",
+          "environment": [],
+          "categories": [
+            "unclassified"
+          ],
+          "offline": "skips",
+          "native": "skips"
+        },
+        {
+          "scope": "tests/test_cmqtt_inventory_conformance.py::CmqttInventoryConformance::test_label_kfiget_without_dataset_replies_the_final_kfi_row",
+          "kind": "body.call",
+          "condition": null,
+          "reason": "physical KFIGET selector/IDENTIFY sequence; requires a KFI responder on the live PCI peer",
+          "environment": [],
+          "categories": [
+            "unclassified"
+          ],
+          "offline": "skips",
+          "native": "skips"
+        },
+        {
+          "scope": "tests/test_cmqtt_inventory_conformance.py::CmqttInventoryConformance::test_label_kfiset_replies_the_200_ok_success_class",
+          "kind": "body.call",
+          "condition": null,
+          "reason": "physical KFISET device-memory sequence; requires a KFI responder on the live PCI peer",
+          "environment": [],
+          "categories": [
+            "unclassified"
+          ],
+          "offline": "skips",
+          "native": "skips"
+        }
+      ],
+      "not_native": [
+        {
+          "requires": [
+            "rust_binaries"
+          ],
+          "tests": [
+            "CmqttInventoryConformance::test_config_obget_refuses_an_unresolvable_object",
+            "CmqttInventoryConformance::test_config_obget_streams_a_value_row_and_finishes_on_303",
+            "CmqttInventoryConformance::test_config_obget_terminates_so_toolkit_sees_the_303_finish",
+            "CmqttInventoryConformance::test_config_obset_writes_the_value_and_finishes_on_303",
+            "CmqttInventoryConformance::test_dbrenamenet_refuses_non_numeric_sources",
+            "CmqttInventoryConformance::test_dbrenamenet_refuses_unknown_networks_as_recorded",
+            "CmqttInventoryConformance::test_dbrenamenet_success_reports_the_recovered_200_ok_text",
+            "CmqttInventoryConformance::test_file_dir_lists_directory_rows_for_the_virtual_root",
+            "CmqttInventoryConformance::test_label_kfiset_short_form_reports_cmqttd_grammar",
+            "CmqttInventoryConformance::test_net_checkunit_final_row_matches_the_200_ok_text",
+            "CmqttInventoryConformance::test_net_clocks_streams_address_rows_and_finishes_on_200_ok",
+            "CmqttInventoryConformance::test_net_sync_streams_the_recorded_rows_then_the_captured_200_end",
+            "CmqttInventoryConformance::test_port_probe_bare_name_replies_230_ok",
+            "CmqttInventoryConformance::test_pp_reset_to_defaults_replies_the_recovered_rows",
+            "CmqttInventoryConformance::test_send_literal_completes_on_a_response_row"
+          ]
+        },
+        {
+          "requires": [
+            "rust_binaries",
+            "unclassified"
+          ],
+          "tests": [
+            "CmqttInventoryConformance::test_aircon_uppercase_console_grammar_stays_native",
+            "CmqttInventoryConformance::test_label_clearedlt_reports_the_200_ok_row",
+            "CmqttInventoryConformance::test_label_kfiget_streams_kfi_continuation_rows_then_the_final_row",
+            "CmqttInventoryConformance::test_label_kfiget_without_dataset_replies_the_final_kfi_row",
+            "CmqttInventoryConformance::test_label_kfiset_replies_the_200_ok_success_class"
           ]
         }
       ]
