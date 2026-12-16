@@ -55,7 +55,22 @@ fn migrate_sql(model: &mut Server, tag: &str, words: &[&str]) -> Response {
     }
     let (source_name, source) = match read_with_extension(model, words[2], ".db") {
         Ok(value) => value,
-        Err(error) => return failed(tag, error),
+        Err(error) => {
+            // A loaded project has no cmqttd-json SQL file until an explicit
+            // XML_TO_SQL migration creates one. Native C-Gate answers the
+            // already-current project with its accepted 199 completion rows
+            // and 200 OK; keep that Toolkit-parsable shape instead of a
+            // missing host-style .db refusal.
+            if model.projects.contains_key(words[2]) {
+                return Response {
+                    tag: tag.to_string(),
+                    lines: vec!["199-DBVersions match".to_string()],
+                    final_text: "200 OK.".to_string(),
+                    status: 200,
+                };
+            }
+            return failed(tag, error);
+        }
     };
     let database = match TempArtifact::new("migrate", "db", &source) {
         Ok(file) => file,

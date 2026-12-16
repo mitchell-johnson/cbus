@@ -23597,3 +23597,96 @@ async fn toolkit_recovered_identify_reads_physical_identity() {
     assert_eq!(all.status, 521, "{all:?}");
     std::fs::remove_file(path).ok();
 }
+
+#[tokio::test]
+async fn toolkit_recovered_reply_shapes_for_projects_networks_and_transforms() {
+    let path = state_path();
+    let (pci, _remote) = pci();
+    let service = Service::new(&fixture(), None, path.clone(), pci, None).unwrap();
+    let mut client = ClientState::default();
+    let all_rows = |response: &Response| {
+        response
+            .lines
+            .iter()
+            .cloned()
+            .chain(std::iter::once(response.final_text.clone()))
+            .collect::<Vec<_>>()
+    };
+    let list = service.handle(&mut client, "[1] PROJECT LIST").await;
+    assert_eq!(list.status, 123, "{list:?}");
+    assert!(
+        all_rows(&list)
+            .iter()
+            .any(|row| row.contains("project=HARNESS state=")),
+        "{list:?}"
+    );
+    let dir = service.handle(&mut client, "[2] PROJECT DIR ALL").await;
+    assert_eq!(dir.status, 123, "{dir:?}");
+    assert!(
+        all_rows(&dir).iter().any(|row| {
+            row.contains("project=HARNESS")
+                && row.contains("repository=XML")
+                && row.contains("creationDate=")
+                && row.contains("description=")
+        }),
+        "{dir:?}"
+    );
+    let net = service.handle(&mut client, "[3] NET LIST_ALL").await;
+    assert_eq!(net.status, 135, "{net:?}");
+    assert!(
+        all_rows(&net).iter().any(|row| {
+            row.contains("project=HARNESS address=//HARNESS/254 OID=")
+                && row.contains("interfaceType=")
+                && row.contains("interfaceState=")
+        }),
+        "{net:?}"
+    );
+    let created = service
+        .handle(
+            &mut client,
+            "[4] DBCREATENET 253 \"Toolkit Net\" Cni 127.0.0.1:10001",
+        )
+        .await;
+    assert_eq!(created.status, 301, "{created:?}");
+    assert!(created.final_text.starts_with("301 OID="), "{created:?}");
+    let migrate = service
+        .handle(&mut client, "[5] TRANSFORM MIGRATE_SQL HARNESS")
+        .await;
+    assert_eq!(migrate.status, 200, "{migrate:?}");
+    assert_eq!(migrate.final_text, "200 OK.");
+    assert!(
+        migrate
+            .lines
+            .iter()
+            .any(|row| row.starts_with("199-") && row.contains("DBVersions match")),
+        "{migrate:?}"
+    );
+    let transform = service
+        .handle(&mut client, "[6] TRANSFORM PROJECT HARNESS")
+        .await;
+    assert_eq!(transform.status, 200, "{transform:?}");
+    assert!(
+        transform
+            .lines
+            .iter()
+            .any(|row| row.starts_with("199-") && row.contains("DBVersions match")),
+        "{transform:?}"
+    );
+    let preview = service
+        .handle(&mut client, "[7] TRANSFORM PROJECT --test HARNESS")
+        .await;
+    assert_eq!(preview.status, 200, "{preview:?}");
+    let missing = service
+        .handle(&mut client, "[8] TRANSFORM PROJECT --test NOSUCHPROJECT")
+        .await;
+    assert_eq!(missing.status, 408, "{missing:?}");
+    let config = service
+        .handle(&mut client, "[9] CONFIG OBGET cgate command-port")
+        .await;
+    assert_eq!(config.status, 303, "{config:?}");
+    assert!(
+        config.final_text.starts_with("303 command-port="),
+        "{config:?}"
+    );
+    std::fs::remove_file(path).ok();
+}

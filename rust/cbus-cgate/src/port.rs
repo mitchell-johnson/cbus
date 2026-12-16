@@ -854,6 +854,10 @@ pub(crate) async fn handle(tag: &str, words: &[&str], configured: Option<&Endpoi
             }
         }
         "PROBE" if words.len() >= 4 => probe(tag, words[2], words[3], configured).await,
+        /* Toolkit's recovered PortProbe form carries one bare port token;
+        accept it as a serial probe in addition to the documented
+        `<type> <address>` grammar. */
+        "PROBE" if words.len() == 3 => probe(tag, "serial", words[2], configured).await,
         _ => err(tag, 400, "400 Syntax Error."),
     }
 }

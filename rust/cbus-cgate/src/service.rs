@@ -1251,7 +1251,7 @@ fn resolve_config_object(
     current: Option<&str>,
     object: &str,
 ) -> Result<ConfigObject, Response> {
-    if object == "global" {
+    if object == "global" || object.eq_ignore_ascii_case("cgate") {
         return Ok(ConfigObject::Global);
     }
     if object == "project" {
@@ -5540,10 +5540,10 @@ impl Service {
             .is_some_and(|word| word.eq_ignore_ascii_case("PROJECT"))
         {
             let mut index = 2;
-            let test_only = words
+            if words
                 .get(index)
-                .is_some_and(|word| word.eq_ignore_ascii_case("--test"));
-            if test_only {
+                .is_some_and(|word| word.eq_ignore_ascii_case("--test"))
+            {
                 index += 1;
             }
             if words.len() == index + 1 {
@@ -5552,14 +5552,38 @@ impl Service {
                 };
                 let exists = self.model.lock().await.projects.contains_key(*project);
                 if !exists {
-                    return err(tag, 404, "404 Project not found");
+                    return err(
+                        tag,
+                        408,
+                        &format!(
+                            "408 Operation failed: Src filename does not exist: {project}.xml"
+                        ),
+                    );
                 }
-                if test_only {
-                    return ok(tag, vec!["valid=1".to_string()], "200 OK.");
+                if words.len() == index + 1
+                    && words
+                        .get(index - 1)
+                        .is_some_and(|word| word.eq_ignore_ascii_case("--test"))
+                {
+                    return Response {
+                        tag: tag.to_string(),
+                        lines: vec!["199-DBVersions match".to_string()],
+                        final_text: "200 OK.".to_string(),
+                        status: 200,
+                    };
                 }
-                return self
+                let repaired = self
                     .project_repair(tag, &["PROJECT", "REPAIR", project])
                     .await;
+                if repaired.status >= 400 {
+                    return repaired;
+                }
+                return Response {
+                    tag: tag.to_string(),
+                    lines: vec!["199-DBVersions match".to_string()],
+                    final_text: "200 OK.".to_string(),
+                    status: 200,
+                };
             }
         }
 
