@@ -232,6 +232,13 @@ def port_list(client):
         # The recovered fragment marks an empty list; it must not coexist
         # with port rows.
         _unmodeled(operation, command, response.final)
+    # Native C-Gate moves the final port into the `125 ` completion row
+    # (e.g. `125 port=ttyS0 status=available`); the recovered list includes
+    # that row's payload as a port too.  An empty completion carries no port.
+    if (response.status == 125 and not empty
+            and response.final.startswith("125 ")
+            and response.final[4:].strip() and response.final not in data_rows):
+        data_rows.append(response.final)
     return {"operation": operation, "command": command, "sent": True,
             "cgate_accepted": True, "rows": data_rows,
             "no_ports": empty,
@@ -239,9 +246,19 @@ def port_list(client):
             "device_effects_verified": False}
 
 
-def port_probe(client, name):
-    """Toolkit `port probe <port>`; `230 ok` succeeds (issue #161)."""
-    command = f"port probe {_token(name, 'port name')}"
+def port_probe(client, name, address=None):
+    """Toolkit `port probe <port>` or native `port probe <type> <address>`.
+
+    `230 ok` succeeds (issue #161).  The recovered PortProbe command-text
+    layout is low-confidence; C-Gate documents the two-token form
+    `<serial|socket|cni|wiser|etherlite> <address>`, so accept both that
+    native form and the recovered bare port-name token.
+    """
+    if address is None:
+        command = f"port probe {_token(name, 'port name')}"
+    else:
+        command = (f"port probe {_token(name, 'port type')} "
+                   f"{_token(address, 'port address')}")
     operation = "port-probe"
     try:
         response = client.command(command)

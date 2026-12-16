@@ -1650,8 +1650,9 @@ def build_parser():
     port = cgops.add_parser("port", help="Issue Toolkit's recovered PORT serial-port commands")
     portops = port.add_subparsers(dest="remote_action", required=True)
     portops.add_parser("list", help="List the server serial ports; row 125 finishes")
-    p = portops.add_parser("probe", help="Probe one server serial port; 230 ok succeeds")
-    p.add_argument("name")
+    p = portops.add_parser("probe", help="Probe one server port; 230 ok succeeds")
+    p.add_argument("name", help="Port name, or native port type when an address follows")
+    p.add_argument("address", nargs="?", help="Native address for <type> <address> form")
     p = portops.add_parser("cniscan", help="Scan one port for C-NI devices; row 130 finishes")
     p.add_argument("name")
     p.add_argument("--fast", action="store_true", help="Append the recovered fast variant to the scan")
@@ -3073,7 +3074,7 @@ def _cgate(args):
             if args.remote_action == "list":
                 return port_list(client), 0
             if args.remote_action == "probe":
-                return port_probe(client, args.name), 0
+                return port_probe(client, args.name, args.address), 0
             return port_cniscan(client, args.name, fast=args.fast), 0
         if args.action == "id":
             from .native_commands import unit_id

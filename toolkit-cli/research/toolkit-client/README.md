@@ -54,7 +54,7 @@ through `cgate exec`, research probes or the obligation JSON
 | `config obget <object> <key>` | implemented | `cgate config obget` |
 | `config obset <object> <key> [<value>]` | implemented | `cgate config obset` |
 | `label kfiget <net>/<app> <group>` | implemented | `cgate label kfiget` |
-| `port probe <port>` | implemented | `cgate port probe` |
+| `port probe <port>` / `port probe <type> <address>` | implemented | `cgate port probe <port>` (recovered bare form) or `cgate port probe <type> <address>` (native C-Gate form); the inventory's PortProbe argument layout remains low-confidence |
 | `port cniscan <range> [fast]` | implemented | `cgate port cniscan [--fast]` |
 | `port refresh` | deferred | No reply class was recovered for `port refresh`; adding a typed command without its reply classification would invent behaviour. Revisit with the next decompile receipt. |
 | `ID <addr> type|version` | implemented | `cgate id <address> type|version` |

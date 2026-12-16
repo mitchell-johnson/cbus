@@ -161,6 +161,37 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
             self.assertEqual(failure["cgate_accepted"], False)
             self.assertEqual(failure["reply_classification"], classification)
 
+    def test_port_probe_accepts_native_two_token_form(self):
+        cases = (
+            ("serial", "COM1"),
+            ("socket", "127.0.0.1:10001"),
+            ("cni", "127.0.0.1:10001"),
+            ("wiser", "127.0.0.1:10001"),
+            ("etherlite", "127.0.0.1:0"),
+        )
+        for port_type, address in cases:
+            wire = f"[1] port probe {port_type} {address}\r\n".encode()
+            with self.subTest(port_type=port_type), peer(
+                    [[b"[1] 230 ok\r\n"]]) as ((host, port), sent):
+                result = self.cli(host, port, "port", "probe", port_type, address)
+            self.assertEqual(sent, [wire])
+            self.assertEqual(result["operation"], "port-probe")
+            self.assertEqual(result["command"], f"port probe {port_type} {address}")
+            self.assertTrue(result["cgate_accepted"])
+
+    def test_port_probe_native_two_token_form_classifies_recorded_errors(self):
+        for code in (b"431 port not stopped", b"432 Port would not open",
+                     b"408 No Catalog Available", b"409 PC interface not detected"):
+            reply = (f"[1] {code.decode()}\r\n".encode(),)
+            with self.subTest(reply=code), peer([reply]) as ((host, port), sent):
+                failure = self.cli_failure(host, port, "port", "probe", "socket", "127.0.0.1:1")
+            self.assertEqual(sent, [b"[1] port probe socket 127.0.0.1:1\r\n"])
+            self.assertEqual(failure["cgate_accepted"], False)
+            self.assertEqual(failure["reply_classification"], "recorded")
+
+    def test_port_probe_rejects_more_than_two_tokens(self):
+        self.cli_argparse_failure("port", "probe", "socket", "127.0.0.1:1", "extra")
+
     def test_port_cniscan_streams_129_rows_and_finishes_on_130(self):
         with peer([[b"[1] 129-10\r\n[1] 130 complete\r\n"]]) as ((host, port), sent):
             result = self.cli(host, port, "port", "cniscan", "COM2")
@@ -384,6 +415,23 @@ class PortListTests(ToolkitCommandFamilyTests):
                                           "125-TCP Server"])
         self.assertFalse(result["no_ports"])
         self.assertTrue(result["cgate_accepted"])
+
+    def test_port_list_includes_final_125_row_payload(self):
+        cases = (
+            ([b"[1] 125 port=ttyS0 status=available\r\n"],
+             ["125 port=ttyS0 status=available"], []),
+            ([b"[1] 125-port=ttyS0 status=inuse\r\n",
+              b"[1] 125 port=ttyS1 status=available\r\n"],
+             ["125-port=ttyS0 status=inuse",
+              "125 port=ttyS1 status=available"], []),
+        )
+        for reply, expected_rows, _ in cases:
+            with self.subTest(reply=reply), peer([tuple(reply)]) as ((host, port), sent):
+                result = self.cli(host, port, "port", "list")
+            self.assertEqual(sent, [b"[1] port list\r\n"])
+            self.assertEqual(result["rows"], expected_rows)
+            self.assertFalse(result["no_ports"])
+            self.assertTrue(result["cgate_accepted"])
 
     def test_port_list_no_ports_is_a_recorded_completion_with_an_empty_list(self):
         cases = (
