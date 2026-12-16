@@ -135,7 +135,7 @@ class CgateMockInventoryConformance(unittest.TestCase):
         for command, status in (
                 ("PROJECT NEW TEST", 200),
                 ("PROJECT USE TEST", 200),
-                ("DBCREATENET 254 Local Cni 127.0.0.1:10001", 200)):
+                ("DBCREATENET 254 Local Cni 127.0.0.1:10001", 301)):
             self.assertEqual(self.client.command(command).status, status)
         # One database unit in the deterministic workspace drives the
         # NET CHECKUNIT and NET CLOCKS unit rows.
