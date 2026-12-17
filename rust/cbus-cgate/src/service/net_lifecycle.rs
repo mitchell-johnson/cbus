@@ -675,6 +675,7 @@ impl Service {
         }
 
         let mut paths = Vec::with_capacity(targets.len());
+        let mut state_changes = Vec::new();
         for (project, definition) in &targets {
             if let Some(address) = definition.bound_network {
                 if let Some(network) = model
@@ -682,10 +683,19 @@ impl Service {
                     .get_mut(project)
                     .and_then(|project| project.networks.get_mut(&address))
                 {
-                    if opening {
-                        network.state = NetworkState::Open;
+                    let target_state = if opening {
+                        NetworkState::Open
                     } else {
-                        network.state = NetworkState::Closed;
+                        NetworkState::Closed
+                    };
+                    if network.state != target_state {
+                        network.state = target_state;
+                        state_changes.push((
+                            format!("//{project}/{}", definition.name),
+                            network.oid.clone(),
+                        ));
+                    }
+                    if !opening {
                         network.physical.clear();
                         network.levels.clear();
                     }
@@ -705,6 +715,12 @@ impl Service {
         }
         drop(model);
 
+        for (path, oid) in state_changes {
+            let oid = (!oid.is_empty()).then_some(oid.as_str());
+            let state = if opening { "open" } else { "closed" };
+            self.publish_config_state(&path, oid, state);
+            self.publish_config_interface_state(&path, oid, state);
+        }
         for path in &paths {
             let _ = self.events.send(format!(
                 "#e# net {} {}",
@@ -1295,11 +1311,18 @@ impl Service {
                 ),
             );
         };
-        for network in selected.networks.values_mut() {
-            if starting {
-                network.state = NetworkState::Open;
+        let mut state_changes = Vec::new();
+        for (address, network) in selected.networks.iter_mut() {
+            let target_state = if starting {
+                NetworkState::Open
             } else {
-                network.state = NetworkState::Closed;
+                NetworkState::Closed
+            };
+            if network.state != target_state {
+                network.state = target_state;
+                state_changes.push((address.to_string(), network.oid.clone()));
+            }
+            if !starting {
                 network.physical.clear();
                 network.levels.clear();
             }
@@ -1308,6 +1331,13 @@ impl Service {
             open_reachable_networks(&mut model, &self.project, self.network);
         }
         drop(model);
+        for (address, oid) in state_changes {
+            let path = format!("//{project}/{address}");
+            let oid = (!oid.is_empty()).then_some(oid.as_str());
+            let state = if starting { "open" } else { "closed" };
+            self.publish_config_state(&path, oid, state);
+            self.publish_config_interface_state(&path, oid, state);
+        }
         let _ = self.events.send(format!(
             "#e# project {project} {}",
             if starting { "started" } else { "stopped" }

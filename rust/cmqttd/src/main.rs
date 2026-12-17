@@ -5,7 +5,7 @@ mod discover;
 mod gateway;
 mod setup;
 
-use cbus_cgate::service::StartupEventTransport;
+use cbus_cgate::service::{StartupChangePort, StartupEventTransport};
 use cbus_transport::conn::{self};
 use cbus_transport::pci::{CBusEvent, PciClient};
 use clap::Parser;
@@ -260,6 +260,56 @@ async fn main() {
                 }
                 StartupEventTransport::Disabled { reason } => {
                     tracing::error!("C-Gate event transport disabled: {reason}");
+                }
+            }
+            let change_ports = service.startup_change_ports();
+            let command_ip = listener.local_addr()?.ip();
+            let change_ip = if tls.is_some() {
+                match command_ip {
+                    std::net::IpAddr::V4(_) => std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST),
+                    std::net::IpAddr::V6(_) => std::net::IpAddr::V6(std::net::Ipv6Addr::LOCALHOST),
+                }
+            } else {
+                command_ip
+            };
+            for (label, is_load, change, default_port) in [
+                ("load change", true, change_ports.load_change, 20025u16),
+                ("config change", false, change_ports.config_change, 20026u16),
+            ] {
+                match change {
+                    StartupChangePort::Server { port } => {
+                        let port = if port == default_port && bind.ends_with(":0") {
+                            0
+                        } else {
+                            port
+                        };
+                        let address = std::net::SocketAddr::new(change_ip, port);
+                        match tokio::net::TcpListener::bind(address).await {
+                            Ok(change_listener) => {
+                                tracing::info!(
+                                    "C-Gate {label} service listening on {}",
+                                    change_listener.local_addr()?
+                                );
+                                let changes = service.clone();
+                                tokio::spawn(async move {
+                                    let result = if is_load {
+                                        changes.serve_load_change_server(change_listener).await
+                                    } else {
+                                        changes.serve_config_change_server(change_listener).await
+                                    };
+                                    if let Err(error) = result {
+                                        tracing::error!("C-Gate {label} listener failed: {error}");
+                                    }
+                                });
+                            }
+                            Err(error) => {
+                                tracing::error!("C-Gate {label} listener disabled: {error}")
+                            }
+                        }
+                    }
+                    StartupChangePort::Disabled { reason } => {
+                        tracing::error!("C-Gate {label} listener disabled: {reason}");
+                    }
                 }
             }
             let running = service.clone();

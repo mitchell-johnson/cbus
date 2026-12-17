@@ -814,6 +814,90 @@ pub enum StartupEventTransport {
     Disabled { reason: String },
 }
 
+/// Read-only load/config change port selected from durable CONFIG at startup.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum StartupChangePort {
+    Server { port: u16 },
+    Disabled { reason: String },
+}
+
+/// Startup change-port settings sampled once, like native `CGateManager` and
+/// `BA`/`BL` static state.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StartupChangePorts {
+    pub load_change: StartupChangePort,
+    pub config_change: StartupChangePort,
+    pub load_change_buffer_size: usize,
+    pub ccp_display_oids: bool,
+    pub ccp_display_state: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ChangePortKind {
+    LoadChange,
+    ConfigChange,
+}
+
+impl ChangePortKind {
+    fn label(self) -> &'static str {
+        match self {
+            Self::LoadChange => "load change",
+            Self::ConfigChange => "config change",
+        }
+    }
+
+    fn is_load_change(self) -> bool {
+        matches!(self, Self::LoadChange)
+    }
+}
+
+/// Startup sampling for normal-operation background jobs.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StartupBackground {
+    pub state_interval: Option<Duration>,
+    pub sync_time: Option<Duration>,
+    pub report_new_objects: bool,
+}
+
+fn startup_change_port(
+    enabled: bool,
+    saved: &str,
+    name: &str,
+    default_port: u16,
+) -> StartupChangePort {
+    if !enabled {
+        return StartupChangePort::Disabled {
+            reason: format!("disabled by saved CONFIG use-{name}"),
+        };
+    }
+    match saved.trim().parse::<i64>() {
+        Ok(port) if (0..=u16::MAX as i64).contains(&port) => {
+            StartupChangePort::Server { port: port as u16 }
+        }
+        Ok(_) => StartupChangePort::Disabled {
+            reason: format!("saved CONFIG {name} is not a valid TCP port: {saved}"),
+        },
+        Err(_) => StartupChangePort::Server { port: default_port },
+    }
+}
+
+fn network_state_label(state: NetworkState) -> &'static str {
+    match state {
+        NetworkState::Closed => "closed",
+        NetworkState::Open => "open",
+        NetworkState::Syncing => "syncing",
+        NetworkState::Ok => "ok",
+    }
+}
+
+fn oid_or_null(value: &str) -> &str {
+    if value.is_empty() {
+        "null"
+    } else {
+        value
+    }
+}
+
 /// One real, explicitly selected C-Bus network, shared with the MQTT gateway.
 pub struct Service {
     model: Mutex<Server>,
@@ -826,6 +910,9 @@ pub struct Service {
     /// Native `event.display-oids`, sampled at startup like `event-millis`.
     event_display_oids: bool,
     startup_event_transport: StartupEventTransport,
+    startup_change_ports: StartupChangePorts,
+    startup_background: StartupBackground,
+    background_started: OnceLock<()>,
     /// The native e+ selector samples this global value at startup, despite
     /// CONFIG INFO describing the parameter as effective immediately.
     global_event_level: u8,
@@ -858,6 +945,10 @@ pub struct Service {
     /// [`move_journal`].
     move_journal_dir: PathBuf,
     events: broadcast::Sender<String>,
+    /// Native `BA` config-change rows are separate from `SysEvent`; command
+    /// connections with a `c` event level and the config-change port observe
+    /// this stream. Load-change (`#s#`) rows use the shared `events` stream.
+    config_events: broadcast::Sender<String>,
     observed_labels: Mutex<ObservedLabels>,
     measurement_state: Mutex<HashMap<(u8, u8), Option<MeasurementObservation>>>,
     dali_state: Mutex<dali_specialized::DaliState>,
@@ -1990,6 +2081,77 @@ impl Service {
                 reason: format!("saved CONFIG event-mode is unsupported: {event_mode}"),
             },
         };
+        // Native `CGateManager` starts the load/config change listeners from
+        // these CONFIG keys and falls back to the catalogue default when the
+        // port text is not an integer. Class initializers in `BA` and `BL`
+        // also sample the display flags and load buffer size once.
+        let use_load_change_port =
+            config_parameter("use-load-change-port").is_some_and(|parameter| {
+                config_global_value(&model, parameter).eq_ignore_ascii_case("yes")
+            });
+        let load_change_port_value = config_parameter("load-change-port")
+            .map(|parameter| config_global_value(&model, parameter))
+            .unwrap_or_else(|| "20025".to_string());
+        let load_change = startup_change_port(
+            use_load_change_port,
+            &load_change_port_value,
+            "load-change-port",
+            20025,
+        );
+        let use_config_change_port =
+            config_parameter("use-config-change-port").is_some_and(|parameter| {
+                config_global_value(&model, parameter).eq_ignore_ascii_case("yes")
+            });
+        let config_change_port_value = config_parameter("config-change-port")
+            .map(|parameter| config_global_value(&model, parameter))
+            .unwrap_or_else(|| "20026".to_string());
+        let config_change = startup_change_port(
+            use_config_change_port,
+            &config_change_port_value,
+            "config-change-port",
+            20026,
+        );
+        let load_change_buffer_size = config_parameter("load-change.buffer-size")
+            .and_then(|parameter| config_global_value(&model, parameter).parse::<usize>().ok())
+            .filter(|size| (1..=1_000_000).contains(size))
+            .unwrap_or(500);
+        let ccp_display_oids = config_parameter("ccp.display-oids").is_some_and(|parameter| {
+            config_global_value(&model, parameter).eq_ignore_ascii_case("yes")
+        });
+        let ccp_display_state = config_parameter("ccp.display-state").is_some_and(|parameter| {
+            config_global_value(&model, parameter).eq_ignore_ascii_case("yes")
+        });
+        let startup_change_ports = StartupChangePorts {
+            load_change,
+            config_change,
+            load_change_buffer_size,
+            ccp_display_oids,
+            ccp_display_state,
+        };
+        let state_interval = config_parameter("network.state-interval")
+            .and_then(|parameter| config_global_value(&model, parameter).parse::<i64>().ok())
+            .filter(|seconds| (1..=86_400).contains(seconds))
+            .map(|seconds| Duration::from_secs(seconds as u64));
+        let network_config = ConfigObject::Network {
+            project: project.clone(),
+            network,
+        };
+        let sync_time = config_parameter("sync-time")
+            .and_then(|parameter| {
+                config_object_value(&model, &network_config, parameter)
+                    .ok()
+                    .and_then(|value| value.parse::<i64>().ok())
+            })
+            .filter(|seconds| (1..=86_400).contains(seconds))
+            .map(|seconds| Duration::from_secs(seconds as u64));
+        let report_new_objects = config_parameter("report-new-objects")
+            .and_then(|parameter| config_object_value(&model, &network_config, parameter).ok())
+            .is_some_and(|value| value.eq_ignore_ascii_case("yes"));
+        let startup_background = StartupBackground {
+            state_interval,
+            sync_time,
+            report_new_objects,
+        };
         // The owned startup sweep covers 0..9 and the numeric boundaries -1
         // and 10. Native startup with text or blank throws NumberFormatException
         // before opening its command listeners. Keep Service construction
@@ -2040,6 +2202,9 @@ impl Service {
             event_millis,
             event_display_oids,
             startup_event_transport,
+            startup_change_ports,
+            startup_background,
+            background_started: OnceLock::new(),
             global_event_level,
             global_event_level_invalid,
             heartbeat_interval,
@@ -2055,6 +2220,7 @@ impl Service {
             state_path,
             move_journal_dir,
             events: broadcast::channel(SERVICE_EVENT_CAPACITY).0,
+            config_events: broadcast::channel(SERVICE_EVENT_CAPACITY).0,
             observed_labels: Mutex::new(ObservedLabels::default()),
             measurement_state: Mutex::new(HashMap::new()),
             command_sessions: Mutex::new(CommandSessions::default()),
@@ -2083,6 +2249,18 @@ impl Service {
     /// GET immediately but do not move a running event connection or listener.
     pub fn startup_event_transport(&self) -> StartupEventTransport {
         self.startup_event_transport.clone()
+    }
+
+    /// Return the load/config change listeners and `ccp`/buffer settings
+    /// sampled from durable CONFIG at startup.
+    pub fn startup_change_ports(&self) -> StartupChangePorts {
+        self.startup_change_ports.clone()
+    }
+
+    /// Return the background sync/state-interval/report-new-objects settings
+    /// sampled at startup.
+    pub fn startup_background(&self) -> StartupBackground {
+        self.startup_background.clone()
     }
 
     async fn startup_default_for_loaded_project(&self) -> Option<String> {
@@ -2815,6 +2993,76 @@ impl Service {
             report,
             source,
         );
+    }
+
+    /// Native `BA` config-change rows are raw `#c#` events for command
+    /// connections and CCP clients; the CCP listener strips the marker.
+    fn publish_config_change(&self, row: impl Into<String>) {
+        let _ = self.config_events.send(format!("#c# {}", row.into()));
+    }
+
+    fn publish_config_state(&self, path: &str, oid: Option<&str>, state: &str) {
+        if !self.startup_change_ports.ccp_display_state {
+            return;
+        }
+        let mut row = format!("{path} #State={state}");
+        if self.startup_change_ports.ccp_display_oids {
+            if let Some(oid) = oid.filter(|value| !value.is_empty()) {
+                row.push_str(" #OID=");
+                row.push_str(oid);
+            }
+        }
+        self.publish_config_change(row);
+    }
+
+    fn publish_config_interface_state(&self, path: &str, oid: Option<&str>, state: &str) {
+        let mut row = format!("{path} #InterfaceState={state}");
+        if self.startup_change_ports.ccp_display_oids {
+            if let Some(oid) = oid.filter(|value| !value.is_empty()) {
+                row.push_str(" #OID=");
+                row.push_str(oid);
+            }
+        }
+        self.publish_config_change(row);
+    }
+
+    fn publish_config_new_unit(
+        &self,
+        network_oid: &str,
+        address: u8,
+        unit_type: &str,
+        firmware: &str,
+        unit_oid: &str,
+    ) {
+        self.publish_config_change(format!(
+            "New Unit Detected NetworkOID={} Address={address} UnitType={unit_type} FirmwareVersion={firmware} NewUnitOID={}",
+            oid_or_null(network_oid),
+            oid_or_null(unit_oid),
+        ));
+    }
+
+    fn publish_new_unit_events(
+        &self,
+        network_path: &str,
+        network_oid: &str,
+        address: u8,
+        unit_type: &str,
+        firmware: &str,
+    ) {
+        let oid = if network_oid.is_empty() {
+            "-"
+        } else {
+            network_oid
+        };
+        let timestamp = self.event_timestamp();
+        let _ = self.events.send(format!(
+            "#e# {timestamp} 733 {network_path} {oid} address: {address} unit type: {unit_type} version: {firmware}"
+        ));
+        if self.startup_background.report_new_objects {
+            let _ = self.events.send(format!(
+                "#e# {timestamp} 829 {network_path} {oid} new cbus unit: address={address} type={unit_type} version={firmware} not defined for this network."
+            ));
+        }
     }
 
     async fn record_label(
@@ -7105,58 +7353,78 @@ impl Service {
                 "408 Physical network synchronization lost the PCI connection",
             );
         }
-        let mut model = self.model.lock().await;
-        if let Some(network) = model
-            .projects
-            .get_mut(&self.project)
-            .and_then(|project| project.networks.get_mut(&target))
-        {
-            let previous = std::mem::take(&mut network.physical);
-            network.physical = identities
-                .into_iter()
-                .map(|identity| {
-                    let mut unit = previous
-                        .get(&identity.address)
-                        .cloned()
-                        .unwrap_or_else(|| Unit::blank(identity.address, ""));
-                    unit.unit_type = identity.unit_type;
-                    // Version remains the ordinary IDENTIFY2 value. The
-                    // separate native 0xFB result is a volatile field override
-                    // for FirmwareVersion only; database records are untouched.
-                    unit.firmware = identity.identify_version;
-                    unit.serial = identity.serial;
-                    unit.serial_alternates = identity.serial_alternates;
-                    for field in [
-                        "Version",
-                        "FirmwareVersion",
-                        "Application",
-                        "Application2",
-                        "WidgetGroups",
-                        "NetVoltage",
-                    ] {
-                        unit.fields.remove(field);
+        let (new_units, network_oid) = {
+            let mut model = self.model.lock().await;
+            let mut new_units = Vec::new();
+            let mut network_oid = String::new();
+            if let Some(network) = model
+                .projects
+                .get_mut(&self.project)
+                .and_then(|project| project.networks.get_mut(&target))
+            {
+                network_oid = network.oid.clone();
+                let previous = std::mem::take(&mut network.physical);
+                let newly_seen: std::collections::HashSet<u8> = identities
+                    .iter()
+                    .map(|identity| identity.address)
+                    .filter(|address| !previous.contains_key(address))
+                    .collect();
+                network.physical = identities
+                    .into_iter()
+                    .map(|identity| {
+                        let mut unit = previous
+                            .get(&identity.address)
+                            .cloned()
+                            .unwrap_or_else(|| Unit::blank(identity.address, ""));
+                        unit.unit_type = identity.unit_type;
+                        // Version remains the ordinary IDENTIFY2 value. The
+                        // separate native 0xFB result is a volatile field override
+                        // for FirmwareVersion only; database records are untouched.
+                        unit.firmware = identity.identify_version;
+                        unit.serial = identity.serial;
+                        unit.serial_alternates = identity.serial_alternates;
+                        for field in [
+                            "Version",
+                            "FirmwareVersion",
+                            "Application",
+                            "Application2",
+                            "WidgetGroups",
+                            "NetVoltage",
+                        ] {
+                            unit.fields.remove(field);
+                        }
+                        if let Some(voltage) = identity.net_voltage {
+                            unit.fields.insert("NetVoltage".into(), voltage);
+                        }
+                        if let Some(firmware) = identity.extended_firmware {
+                            unit.fields.insert("FirmwareVersion".into(), firmware);
+                        }
+                        if let Some([primary, secondary]) = identity.applications {
+                            unit.fields
+                                .insert("Application".into(), primary.to_string());
+                            unit.fields
+                                .insert("Application2".into(), secondary.to_string());
+                        }
+                        if let Some(widget_groups) = identity.widget_groups {
+                            unit.fields.insert("WidgetGroups".into(), widget_groups);
+                        }
+                        (identity.address, unit)
+                    })
+                    .collect();
+                network.state = NetworkState::Ok;
+                for address in newly_seen {
+                    if let Some(unit) = network.physical.get(&address) {
+                        new_units.push((
+                            address,
+                            unit.unit_type.clone(),
+                            unit.firmware.clone(),
+                            unit.oid.clone(),
+                        ));
                     }
-                    if let Some(voltage) = identity.net_voltage {
-                        unit.fields.insert("NetVoltage".into(), voltage);
-                    }
-                    if let Some(firmware) = identity.extended_firmware {
-                        unit.fields.insert("FirmwareVersion".into(), firmware);
-                    }
-                    if let Some([primary, secondary]) = identity.applications {
-                        unit.fields
-                            .insert("Application".into(), primary.to_string());
-                        unit.fields
-                            .insert("Application2".into(), secondary.to_string());
-                    }
-                    if let Some(widget_groups) = identity.widget_groups {
-                        unit.fields.insert("WidgetGroups".into(), widget_groups);
-                    }
-                    (identity.address, unit)
-                })
-                .collect();
-            network.state = NetworkState::Ok;
-        }
-        drop(model);
+                }
+            }
+            (new_units, network_oid)
+        };
         for (address, field, error) in metadata_warnings {
             let detail = format!("unit {address} {field}: {error}");
             validation
@@ -7170,6 +7438,17 @@ impl Service {
             let _ = self.events.send(event);
         }
         let _ = self.events.send(format!("#e# net {target} sync ok"));
+        let network_path = format!("//{}/{}", self.project, target);
+        for (address, unit_type, firmware, unit_oid) in new_units {
+            self.publish_new_unit_events(
+                &network_path,
+                &network_oid,
+                address,
+                &unit_type,
+                &firmware,
+            );
+            self.publish_config_new_unit(&network_oid, address, &unit_type, &firmware, &unit_oid);
+        }
         validation
     }
 
@@ -7448,6 +7727,8 @@ impl Service {
             return Err("Discovery invalidated by PCI reconnect".to_string());
         };
 
+        let mut discovered = Vec::new();
+        let mut network_oid = String::new();
         if let Some(network) = self
             .model
             .lock()
@@ -7456,15 +7737,44 @@ impl Service {
             .get_mut(&self.project)
             .and_then(|project| project.networks.get_mut(&target))
         {
+            network_oid = network.oid.clone();
             for address in removals {
                 network.physical.remove(address);
             }
             for unit in units {
+                if !network.physical.contains_key(&unit.address)
+                    && !network.units.contains_key(&unit.address)
+                {
+                    discovered.push((
+                        unit.address,
+                        unit.unit_type.clone(),
+                        unit.firmware.clone(),
+                        unit.oid.clone(),
+                    ));
+                }
                 network.physical.insert(unit.address, unit);
             }
         }
         for event in events {
             let _ = self.events.send(event);
+        }
+        let network_path = format!("//{}/{}", self.project, target);
+        for (address, unit_type, firmware, unit_oid) in discovered {
+            let oid = if network_oid.is_empty() {
+                "-"
+            } else {
+                network_oid.as_str()
+            };
+            let timestamp = self.event_timestamp();
+            let _ = self.events.send(format!(
+                "#e# {timestamp} 733 {network_path} {oid} address: {address} unit type: {unit_type} version: {firmware}"
+            ));
+            if self.startup_background.report_new_objects {
+                let _ = self.events.send(format!(
+                    "#e# {timestamp} 829 {network_path} {oid} new cbus unit: address={address} type={unit_type} version={firmware} not defined for this network."
+                ));
+            }
+            self.publish_config_new_unit(&network_oid, address, &unit_type, &firmware, &unit_oid);
         }
         Ok(())
     }
@@ -8647,15 +8957,36 @@ impl Service {
     }
 
     async fn set_network_state(&self, network_address: u8, state: NetworkState) {
-        if let Some(network) = self
-            .model
-            .lock()
-            .await
-            .projects
-            .get_mut(&self.project)
-            .and_then(|project| project.networks.get_mut(&network_address))
-        {
-            network.state = state;
+        let changed = {
+            let mut model = self.model.lock().await;
+            model
+                .projects
+                .get_mut(&self.project)
+                .and_then(|project| project.networks.get_mut(&network_address))
+                .and_then(|network| {
+                    if network.state == state {
+                        None
+                    } else {
+                        let previous = network.state;
+                        network.state = state;
+                        Some((previous, network.oid.clone()))
+                    }
+                })
+        };
+        if let Some((previous, oid)) = changed {
+            let path = format!("//{}/{}", self.project, network_address);
+            let oid = (!oid.is_empty()).then_some(oid.as_str());
+            self.publish_config_state(&path, oid, network_state_label(state));
+            let interface_changed = matches!(
+                (previous, state),
+                (NetworkState::Closed, _)
+                    | (_, NetworkState::Closed)
+                    | (NetworkState::Open, NetworkState::Ok)
+                    | (NetworkState::Ok, NetworkState::Open)
+            );
+            if interface_changed {
+                self.publish_config_interface_state(&path, oid, network_state_label(state));
+            }
         }
     }
 
@@ -15244,6 +15575,7 @@ impl Service {
     /// Run a bounded listener. The caller owns binding and task supervision.
     pub async fn serve(self: Arc<Self>, listener: TcpListener) -> io::Result<()> {
         self.start_heartbeat();
+        self.start_background_tasks();
         let slots = Arc::new(Semaphore::new(64));
         loop {
             let permit = slots
@@ -15299,6 +15631,7 @@ impl Service {
         timeout: Duration,
     ) -> io::Result<()> {
         self.start_heartbeat();
+        self.start_background_tasks();
         let acceptor = tokio_rustls::TlsAcceptor::from(tls);
         let slots = Arc::new(Semaphore::new(64));
         loop {
@@ -15341,6 +15674,7 @@ impl Service {
     /// limit prevents unread event clients from exhausting command slots.
     pub async fn serve_event_server(self: Arc<Self>, listener: TcpListener) -> io::Result<()> {
         self.start_heartbeat();
+        self.start_background_tasks();
         let slots = Arc::new(Semaphore::new(64));
         loop {
             let permit = slots
@@ -15379,6 +15713,170 @@ impl Service {
                     tracing::debug!("C-Gate event-port client ended: {error}");
                 }
             });
+        }
+    }
+
+    /// Native load-change port 20025: read-only raw `BL` status rows.
+    pub async fn serve_load_change_server(
+        self: Arc<Self>,
+        listener: TcpListener,
+    ) -> io::Result<()> {
+        self.serve_change_server(listener, ChangePortKind::LoadChange)
+            .await
+    }
+
+    /// Native config-change port 20026: read-only raw `BA` rows.
+    pub async fn serve_config_change_server(
+        self: Arc<Self>,
+        listener: TcpListener,
+    ) -> io::Result<()> {
+        self.serve_change_server(listener, ChangePortKind::ConfigChange)
+            .await
+    }
+
+    async fn serve_change_server(
+        self: Arc<Self>,
+        listener: TcpListener,
+        kind: ChangePortKind,
+    ) -> io::Result<()> {
+        self.start_background_tasks();
+        let slots = Arc::new(Semaphore::new(64));
+        loop {
+            let permit = slots
+                .clone()
+                .acquire_owned()
+                .await
+                .map_err(io::Error::other)?;
+            let (stream, peer_addr) = listener.accept().await?;
+            let peer = peer_addr.ip();
+            let local = stream.local_addr()?.ip();
+            let local_port = stream.local_addr()?.port();
+            let service = self.clone();
+            tokio::spawn(async move {
+                let _permit = permit;
+                // Deliberate tightening matching the event server: read-only
+                // change streams never bypass accept-connections-from.
+                if !service.accepts_command_peer(peer).await {
+                    if let Err(error) = connection_admission::hold_silent(stream).await {
+                        tracing::debug!("C-Gate refused change peer disconnected: {error}");
+                    }
+                    return;
+                }
+                if !service.admits_event_peer(local, peer).await {
+                    drop(stream);
+                    let code = if kind.is_load_change() { 805 } else { 806 };
+                    let _ = service.events.send(format!(
+                        "#e# {} {code} null - Access control refused {} connection from /{peer}",
+                        service.event_timestamp(),
+                        kind.label()
+                    ));
+                    return;
+                }
+                let _ = service.events.send(format!(
+                    "#e# {} 803 null - Host:/{peer} opened {} interface from port: {} on local port: {local_port}",
+                    service.event_timestamp(),
+                    kind.label(),
+                    peer_addr.port()
+                ));
+                let result = service.clone().change_stream(stream, kind).await;
+                let _ = service.events.send(format!(
+                    "#e# {} 804 sys Host:/{peer} closed {} interface from port: {}",
+                    service.event_timestamp(),
+                    kind.label(),
+                    peer_addr.port()
+                ));
+                if let Err(error) = result {
+                    tracing::debug!("C-Gate change-port client ended: {error}");
+                }
+            });
+        }
+    }
+
+    async fn change_stream(
+        self: Arc<Self>,
+        stream: TcpStream,
+        kind: ChangePortKind,
+    ) -> io::Result<()> {
+        let mut source = if kind.is_load_change() {
+            self.events.subscribe()
+        } else {
+            self.config_events.subscribe()
+        };
+        let (mut reader, mut writer) = stream.into_split();
+        let buffer_size = if kind.is_load_change() {
+            self.startup_change_ports.load_change_buffer_size
+        } else {
+            500
+        };
+        let capacity = buffer_size.saturating_add(1).max(1);
+        let (tx, mut rx) = mpsc::channel::<String>(capacity);
+        let label = if kind.is_load_change() {
+            "LoadChange"
+        } else {
+            "ConfigChange"
+        };
+        let mut writer_task = tokio::spawn(async move {
+            while let Some(line) = rx.recv().await {
+                writer.write_all(line.as_bytes()).await?;
+                writer.write_all(b"\r\n").await?;
+                writer.flush().await?;
+            }
+            let _ = writer.shutdown().await;
+            Ok::<(), io::Error>(())
+        });
+        let mut overflowed = false;
+        let mut input = [0u8; 1024];
+        loop {
+            tokio::select! {
+                written = &mut writer_task => {
+                    return match written {
+                        Ok(result) => result,
+                        Err(error) => Err(io::Error::other(format!("change stream writer failed: {error}"))),
+                    };
+                }
+                read = reader.read(&mut input) => {
+                    if read? == 0 {
+                        drop(tx);
+                        let _ = writer_task.await;
+                        return Ok(());
+                    }
+                }
+                event = source.recv() => match event {
+                    Ok(event) => {
+                        let prefix = if kind.is_load_change() { "#s# " } else { "#c# " };
+                        let Some(row) = event.strip_prefix(prefix) else {
+                            continue;
+                        };
+                        if !kind.is_load_change() || tx.capacity() > 1 {
+                            if tx.try_send(row.to_string()).is_ok() {
+                                overflowed = false;
+                            }
+                        } else if !overflowed {
+                            let overflow = format!(
+                                "###!!!Event buffer overflow. Events have been missed. (buffer={label}_1 size={buffer_size})!!!###"
+                            );
+                            if tx.try_send(overflow).is_ok() {
+                                overflowed = true;
+                            }
+                        }
+                    }
+                    Err(broadcast::error::RecvError::Lagged(_)) => {
+                        if !overflowed {
+                            let overflow = format!(
+                                "###!!!Event buffer overflow. Events have been missed. (buffer={label}_1 size={buffer_size})!!!###"
+                            );
+                            if tx.try_send(overflow).is_ok() {
+                                overflowed = true;
+                            }
+                        }
+                    }
+                    Err(broadcast::error::RecvError::Closed) => {
+                        drop(tx);
+                        let _ = writer_task.await;
+                        return Ok(());
+                    }
+                }
+            }
         }
     }
 
@@ -15449,6 +15947,100 @@ impl Service {
             now.format("%Y%m%d-%H%M%S%.3f").to_string()
         } else {
             now.format("%Y%m%d-%H%M%S").to_string()
+        }
+    }
+
+    /// Start the configured state-interval reporter and background sync
+    /// scheduler once. Weak references keep shutdown ownership with listeners.
+    pub fn start_background_tasks(self: &Arc<Self>) {
+        if self.background_started.set(()).is_err() {
+            return;
+        }
+        if let Some(interval) = self.startup_background.state_interval {
+            let weak = Arc::downgrade(self);
+            tokio::spawn(async move {
+                loop {
+                    let Some(service) = weak.upgrade() else {
+                        break;
+                    };
+                    service.emit_network_state_events().await;
+                    drop(service);
+                    tokio::time::sleep(interval).await;
+                }
+            });
+        }
+        if let Some(interval) = self.startup_background.sync_time {
+            let weak = Arc::downgrade(self);
+            tokio::spawn(async move {
+                loop {
+                    tokio::time::sleep(interval).await;
+                    let Some(service) = weak.upgrade() else {
+                        break;
+                    };
+                    service.run_background_sync().await;
+                }
+            });
+        }
+    }
+
+    /// Native `CBusBaseNetwork.aA()` periodic level-3 704 state row for every
+    /// loaded network, formatted from the network's interface and runtime
+    /// state.
+    pub async fn emit_network_state_events(&self) {
+        let rows = {
+            let model = self.model.lock().await;
+            let mut rows = Vec::new();
+            for (project, record) in &model.projects {
+                for (address, network) in &record.networks {
+                    let source = format!("//{project}/{address}");
+                    let oid = if network.oid.is_empty() {
+                        "-".to_string()
+                    } else {
+                        network.oid.clone()
+                    };
+                    let state = network_state_label(network.state);
+                    let interface_state = match network.state {
+                        NetworkState::Closed => "closed",
+                        NetworkState::Open | NetworkState::Ok | NetworkState::Syncing => "open",
+                    };
+                    rows.push((
+                        source,
+                        oid,
+                        format!(
+                            "interfaceType={} interfaceAddress={} state={state} interfaceState={interface_state}",
+                            network.iface_type, network.iface_addr
+                        ),
+                    ));
+                }
+            }
+            rows
+        };
+        let timestamp = self.event_timestamp();
+        for (source, oid, payload) in rows {
+            let _ = self
+                .events
+                .send(format!("#e# {timestamp} 704 {source} {oid} {payload}"));
+        }
+    }
+
+    /// Run one scheduled network sync without a command session. Failures are
+    /// logged, never allowed to stop the background scheduler.
+    pub async fn run_background_sync(self: &Arc<Self>) {
+        if !self.pci.read().await.is_connected() {
+            return;
+        }
+        let mut client = ClientState {
+            current: Some(self.project.clone()),
+            ..Default::default()
+        };
+        let command = format!("[background] NET SYNC //{}/{}", self.project, self.network);
+        let response = self.handle(&mut client, &command).await;
+        if response.status >= 400 {
+            tracing::debug!(
+                "background network sync failed: {} {}",
+                response.status,
+                response.final_text
+            );
         }
     }
 
@@ -15641,6 +16233,7 @@ impl Service {
         W: tokio::io::AsyncWrite + Unpin,
     {
         let mut events = self.events.subscribe();
+        let mut config_events = self.config_events.subscribe();
         let mut mode = EventMode::OFF;
         let mut client = ClientState::default();
         client.current = self.startup_default_for_loaded_project().await;
@@ -15838,6 +16431,14 @@ impl Service {
                         }
                         Err(broadcast::error::RecvError::Lagged(_)) if !mode.is_off() || !client.event_channels.is_empty() => return Err(io::Error::other("C-Gate event queue overflow")),
                         _ => {},
+                    },
+                    event = config_events.recv() => match event {
+                        Ok(event) => {
+                            CommandEventDelivery::new(self, mode, &client, command_session)
+                                .write(&mut writer, &event).await?;
+                        }
+                        Err(broadcast::error::RecvError::Lagged(_)) if !mode.is_off() || !client.event_channels.is_empty() => return Err(io::Error::other("C-Gate config event queue overflow")),
+                        _ => {},
                     }
                 }
             }
@@ -15977,8 +16578,9 @@ fn event_oid_column(line: &str, display_oids: bool) -> std::borrow::Cow<'_, str>
                 return std::borrow::Cow::Owned(format!("{prefix}{stamp} {code} {source} {text}"));
             }
             // A database-defined Lighting group carries its OID in the
-            // event-730 column instead of the placeholder.
-            if code == "730" && source.starts_with("//") {
+            // event-730 column instead of the placeholder. The same OID
+            // column is present on network-sourced 704/733/829 rows.
+            if matches!(code, "730" | "704" | "733" | "829") && source.starts_with("//") {
                 if let Some((_, text)) = rest.split_once(' ') {
                     return std::borrow::Cow::Owned(format!(
                         "{prefix}{stamp} {code} {source} {text}"

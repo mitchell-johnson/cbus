@@ -19490,8 +19490,11 @@ async fn config_catalog_scopes_snapshots_and_restart_are_durable_without_pci_io(
     assert_eq!(
         document["config_restart_effects"],
         serde_json::json!([
+            "ccp.display-oids",
+            "ccp.display-state",
             "command.show-responses",
             "command.show-time",
+            "config-change-port",
             "event-host",
             "event-millis",
             "event-mode",
@@ -19499,8 +19502,15 @@ async fn config_catalog_scopes_snapshots_and_restart_are_durable_without_pci_io(
             "event.display-oids",
             "global-event-level",
             "heartbeat-time",
+            "load-change-port",
+            "load-change.buffer-size",
+            "network.state-interval",
             "project.default",
-            "project.start"
+            "project.start",
+            "report-new-objects",
+            "sync-time",
+            "use-config-change-port",
+            "use-load-change-port"
         ])
     );
     assert_eq!(
@@ -19521,7 +19531,7 @@ async fn config_catalog_scopes_snapshots_and_restart_are_durable_without_pci_io(
             .sum::<u64>(),
         148
     );
-    assert_eq!(counts["restart"], 11);
+    assert_eq!(counts["restart"], 21);
     assert_eq!(counts["live"], 2);
     assert_eq!(document["config_native_obget_missing_reply_repaired"], true);
 
@@ -23689,4 +23699,213 @@ async fn toolkit_recovered_reply_shapes_for_projects_networks_and_transforms() {
         "{config:?}"
     );
     std::fs::remove_file(path).ok();
+}
+
+#[tokio::test]
+async fn config_change_ports_and_background_settings_sample_at_startup() {
+    let path = state_path();
+    let (pci_client, _remote) = pci();
+    let first = Service::new(&fixture(), None, path.clone(), pci_client, None).unwrap();
+    let mut client = ClientState::default();
+    for (tag, command) in [
+        ("load", "CONFIG SET load-change-port 20125"),
+        ("config", "CONFIG SET config-change-port 20126"),
+        ("buffer", "CONFIG SET load-change.buffer-size 17"),
+        ("oids", "CONFIG SET ccp.display-oids no"),
+        ("state", "CONFIG SET ccp.display-state no"),
+        ("interval", "CONFIG SET network.state-interval 7"),
+        ("sync", "CONFIG OBSET //HARNESS/254 sync-time 11"),
+        (
+            "report",
+            "CONFIG OBSET //HARNESS/254 report-new-objects yes",
+        ),
+    ] {
+        let reply = first
+            .handle(&mut client, &format!("[{tag}] {command}"))
+            .await;
+        assert_eq!(reply.status, 200, "{command}: {reply:?}");
+    }
+    drop(first);
+
+    let (pci_client, _remote) = pci();
+    let service = Service::new(&fixture(), None, path.clone(), pci_client, None).unwrap();
+    let ports = service.startup_change_ports();
+    assert_eq!(ports.load_change, StartupChangePort::Server { port: 20125 });
+    assert_eq!(
+        ports.config_change,
+        StartupChangePort::Server { port: 20126 }
+    );
+    assert_eq!(ports.load_change_buffer_size, 17);
+    assert!(!ports.ccp_display_oids);
+    assert!(!ports.ccp_display_state);
+    let background = service.startup_background();
+    assert_eq!(background.state_interval, Some(Duration::from_secs(7)));
+    assert_eq!(background.sync_time, Some(Duration::from_secs(11)));
+    assert!(background.report_new_objects);
+
+    let mut config_events = service.config_events.subscribe();
+    service.publish_config_state("//HARNESS/254", Some("network-oid"), "open");
+    assert!(
+        tokio::time::timeout(Duration::from_millis(20), config_events.recv())
+            .await
+            .is_err(),
+        "ccp.display-state=no suppresses state rows"
+    );
+    service.publish_config_interface_state("//HARNESS/254", Some("network-oid"), "open");
+    assert_eq!(
+        config_events.recv().await.unwrap(),
+        "#c# //HARNESS/254 #InterfaceState=open"
+    );
+    service.publish_config_new_unit("network-oid", 7, "KEYE1", "1.2.30", "unit-oid");
+    assert_eq!(
+        config_events.recv().await.unwrap(),
+        "#c# New Unit Detected NetworkOID=network-oid Address=7 UnitType=KEYE1 FirmwareVersion=1.2.30 NewUnitOID=unit-oid"
+    );
+    drop(service);
+    std::fs::remove_file(path).unwrap();
+}
+
+#[tokio::test]
+async fn config_change_ports_fall_back_or_disable_from_startup_config() {
+    let path = state_path();
+    let (pci_client, _remote) = pci();
+    let first = Service::new(&fixture(), None, path.clone(), pci_client, None).unwrap();
+    let mut client = ClientState::default();
+    for (tag, command) in [
+        ("load-off", "CONFIG SET use-load-change-port no"),
+        ("config-off", "CONFIG SET use-config-change-port no"),
+        ("load", "CONFIG SET load-change-port not-a-number"),
+        ("config", "CONFIG SET config-change-port 70000"),
+        ("interval", "CONFIG SET network.state-interval bad"),
+        ("sync", "CONFIG OBSET //HARNESS/254 sync-time bad"),
+    ] {
+        let reply = first
+            .handle(&mut client, &format!("[{tag}] {command}"))
+            .await;
+        assert_eq!(reply.status, 200, "{command}: {reply:?}");
+    }
+    drop(first);
+
+    let (pci_client, _remote) = pci();
+    let disabled = Service::new(&fixture(), None, path.clone(), pci_client, None).unwrap();
+    let ports = disabled.startup_change_ports();
+    assert!(matches!(
+        ports.load_change,
+        StartupChangePort::Disabled { .. }
+    ));
+    assert!(matches!(
+        ports.config_change,
+        StartupChangePort::Disabled { .. }
+    ));
+    let background = disabled.startup_background();
+    assert_eq!(background.state_interval, None);
+    assert_eq!(background.sync_time, None);
+    assert!(!background.report_new_objects);
+    drop(disabled);
+
+    // Re-enable both listeners with non-integer port text: native parse
+    // failures fall back to the catalogue defaults.
+    let (pci_client, _remote) = pci();
+    let first = Service::new(&fixture(), None, path.clone(), pci_client, None).unwrap();
+    let mut client = ClientState::default();
+    for (tag, command) in [
+        ("load-on", "CONFIG SET use-load-change-port yes"),
+        ("config-on", "CONFIG SET use-config-change-port yes"),
+        ("load", "CONFIG SET load-change-port bad"),
+        ("config", "CONFIG SET config-change-port bad"),
+        ("buffer", "CONFIG SET load-change.buffer-size 0"),
+    ] {
+        let reply = first
+            .handle(&mut client, &format!("[{tag}] {command}"))
+            .await;
+        assert_eq!(reply.status, 200, "{command}: {reply:?}");
+    }
+    drop(first);
+    let (pci_client, _remote) = pci();
+    let defaults = Service::new(&fixture(), None, path.clone(), pci_client, None).unwrap();
+    let ports = defaults.startup_change_ports();
+    assert_eq!(ports.load_change, StartupChangePort::Server { port: 20025 });
+    assert_eq!(
+        ports.config_change,
+        StartupChangePort::Server { port: 20026 }
+    );
+    assert_eq!(ports.load_change_buffer_size, 500);
+    drop(defaults);
+    std::fs::remove_file(path).unwrap();
+}
+
+#[tokio::test]
+async fn report_new_objects_and_state_interval_events_follow_startup_settings() {
+    let path = state_path();
+    let (pci_client, _remote) = pci();
+    let first = Service::new(&fixture(), None, path.clone(), pci_client, None).unwrap();
+    let mut client = ClientState::default();
+    for (tag, command) in [
+        ("interval", "CONFIG SET network.state-interval 5"),
+        (
+            "report",
+            "CONFIG OBSET //HARNESS/254 report-new-objects yes",
+        ),
+    ] {
+        let reply = first
+            .handle(&mut client, &format!("[{tag}] {command}"))
+            .await;
+        assert_eq!(reply.status, 200, "{command}: {reply:?}");
+    }
+    drop(first);
+
+    let (pci_client, _remote) = pci();
+    let service = Service::new(&fixture(), None, path.clone(), pci_client, None).unwrap();
+    assert!(service.startup_background().report_new_objects);
+    let mut events = service.events.subscribe();
+    service.publish_new_unit_events("//HARNESS/254", "network-oid", 7, "KEYE1", "1.2.30");
+    let first_event = events.recv().await.unwrap();
+    let body = first_event.strip_prefix("#e# ").unwrap();
+    let (_, payload) = body.split_once(" 733 ").unwrap();
+    assert_eq!(
+        payload,
+        "//HARNESS/254 network-oid address: 7 unit type: KEYE1 version: 1.2.30"
+    );
+    assert_eq!(crate::event_reporting_level(&first_event), Some(9));
+    let report = events.recv().await.unwrap();
+    let body = report.strip_prefix("#e# ").unwrap();
+    let (_, payload) = body.split_once(" 829 ").unwrap();
+    assert_eq!(
+        payload,
+        "//HARNESS/254 network-oid new cbus unit: address=7 type=KEYE1 version=1.2.30 not defined for this network."
+    );
+    assert_eq!(crate::event_reporting_level(&report), Some(3));
+
+    service.emit_network_state_events().await;
+    let state_event = events.recv().await.unwrap();
+    let body = state_event.strip_prefix("#e# ").unwrap();
+    let (_, payload) = body.split_once(" 704 ").unwrap();
+    assert!(payload.starts_with("//HARNESS/254 "), "{payload}");
+    assert!(payload.contains(" interfaceType=CNI"), "{payload}");
+    assert!(
+        payload.contains(" interfaceAddress=127.0.0.1:10001"),
+        "{payload}"
+    );
+    assert!(payload.contains(" state=open"), "{payload}");
+    assert!(payload.contains(" interfaceState=open"), "{payload}");
+    assert_eq!(crate::event_reporting_level(&state_event), Some(3));
+    drop(service);
+    std::fs::remove_file(path).unwrap();
+
+    // Default report-new-objects=no emits only the unconditional 733 row.
+    let path = state_path();
+    let (pci_client, _remote) = pci();
+    let service = Service::new(&fixture(), None, path.clone(), pci_client, None).unwrap();
+    assert!(!service.startup_background().report_new_objects);
+    let mut events = service.events.subscribe();
+    service.publish_new_unit_events("//HARNESS/254", "network-oid", 7, "KEYE1", "1.2.30");
+    assert!(events.recv().await.unwrap().contains(" 733 "));
+    assert!(
+        tokio::time::timeout(Duration::from_millis(20), events.recv())
+            .await
+            .is_err(),
+        "report-new-objects=no suppresses 829"
+    );
+    drop(service);
+    std::fs::remove_file(path).unwrap();
 }

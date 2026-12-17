@@ -510,6 +510,37 @@ fn source_captured_event_level(code: &str, payload: &str) -> Option<u8> {
             }
         }
     }
+    // Periodic network state rows (`CBusBaseNetwork.aA`, level 3) and new
+    // unit discovery hints: 733 is level 9, 829 reports at level 3.
+    if code == "704"
+        && payload.starts_with("//")
+        && payload.contains(" interfaceType=")
+        && payload.contains(" interfaceAddress=")
+    {
+        return Some(3);
+    }
+    if code == "733"
+        && payload.starts_with("//")
+        && payload.contains(" address: ")
+        && payload.contains(" unit type: ")
+        && payload.contains(" version: ")
+    {
+        return Some(9);
+    }
+    if code == "829"
+        && payload.starts_with("//")
+        && payload.contains(" new cbus unit: address=")
+        && payload.contains(" not defined for this network.")
+    {
+        return Some(3);
+    }
+    if code == "804"
+        && payload.starts_with("sys Host:/")
+        && (payload.contains(" closed load change interface from port: ")
+            || payload.contains(" closed config change interface from port: "))
+    {
+        return Some(5);
+    }
     let (source, text) = payload.split_once(" - ")?;
     if code == "800" && source == "cgate" && text == "C-Gate started." {
         return Some(5);
@@ -517,12 +548,24 @@ fn source_captured_event_level(code: &str, payload: &str) -> Option<u8> {
     if code == "700" && source == "cgate" && text == "Heartbeat." {
         return Some(5);
     }
-    // Class BF logs a refused event-port peer at level 4 with a null source.
-    if code == "805"
+    // Class BF/BM/BB log refused read-only peers at level 4 with a null source.
+    if (code == "805"
         && source == "null"
-        && text.starts_with("Access control refused event connection from /")
+        && (text.starts_with("Access control refused event connection from /")
+            || text.starts_with("Access control refused load change connection from /")))
+        || (code == "806"
+            && source == "null"
+            && text.starts_with("Access control refused config change connection from /"))
     {
         return Some(4);
+    }
+    if code == "803"
+        && source == "null"
+        && text.starts_with("Host:/")
+        && (text.contains(" opened load change interface from port: ")
+            || text.contains(" opened config change interface from port: "))
+    {
+        return Some(9);
     }
     let session = source.strip_prefix("cmd")?;
     if session.is_empty() || !session.bytes().all(|byte| byte.is_ascii_digit()) {

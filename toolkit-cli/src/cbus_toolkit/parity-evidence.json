@@ -33,7 +33,7 @@
         "target": "owned C-Gate 3.4.0.2001 native external command-session payload capture",
         "artifact_sha256": "d2752f56f3e0abcbff10d805e7803b29704337368b09580e5685e3b3bf6d3c5f"
       },
-      "source_revision": "21eaac47c508e99fe3498fa2bc08a9a86114e86b",
+      "source_revision": "9ab20f9ba109687137f36f6f31a13431f7740e1c",
       "command": "/Volumes/external/cbus-toolkit-storage-20260915-v2/thermostat-integration-validation-20261004/primary-python-runtime/bin/python research/run_cgate_session_cmqttd_differential.py --cmqttd-bin /Users/mitchell/source/cbus/rust/target/debug/cmqttd --output research/fixtures/cgate-session-differential-cmqttd.json",
       "exit_code": 0,
       "invalidates_on": {
@@ -264,7 +264,7 @@
           "toolkit-cli/tests/test_cgate_session_differential.py",
           "toolkit-cli/tests/test_parity_register.py"
         ],
-        "fingerprint_sha256": "5c42737fcb1abe57b503b7ef5bd1833eece0ad9489e144c79c0bf6981403e32f"
+        "fingerprint_sha256": "301c34c6971b32f53e745a44b734f12c91bff85c5091e2d123f1cb65b2537cbc"
       },
       "report_verification": {
         "format": "cgate-session-differential-v2",
@@ -279,11 +279,11 @@
         {
           "role": "report",
           "path": "research/fixtures/cgate-session-differential-cmqttd.json",
-          "sha256": "e33533c518ae120bbb1f86580f5d4e1c202ce11e06c4c45b55d7726af8c75358"
+          "sha256": "1ad01a7a6cdabc53bc5b627052303392b831791f801904516540e3bf172c59bf"
         }
       ],
       "skips": [],
-      "record_sha256": "6e1676593e40a3afd8884b430be8a976329a20f2c1f4b2d6a119654f3d69755c"
+      "record_sha256": "5e190485fc7abc0ab0d7a76d276263bad1ba1567afc6ac6cd02bd6fa3ce7f1c0"
     },
     {
       "id": "evidence:cgate-session-id-tagged-wire-differential-v1",
@@ -318,7 +318,7 @@
         "target": "owned C-Gate 3.4.0.2001 native numeric-tag SESSION_ID wire capture",
         "artifact_sha256": "76f77ea955a6575700ea350aba52f8b136599119c07d955f4d04cce3ab5469c8"
       },
-      "source_revision": "21eaac47c508e99fe3498fa2bc08a9a86114e86b",
+      "source_revision": "9ab20f9ba109687137f36f6f31a13431f7740e1c",
       "command": "/Volumes/external/cbus-toolkit-storage-20260915-v2/thermostat-integration-validation-20261004/primary-python-runtime/bin/python research/cgate_tagged_session_differential.py --mock-bin /Users/mitchell/source/cbus/rust/target/debug/cgate-mock --cmqttd-bin /Users/mitchell/source/cbus/rust/target/debug/cmqttd --output-dir research/runtime",
       "exit_code": 0,
       "invalidates_on": {
@@ -551,7 +551,7 @@
           "toolkit-cli/tests/test_cgate_tagged_session_differential.py",
           "toolkit-cli/tests/test_parity_register.py"
         ],
-        "fingerprint_sha256": "aaf08c844c4f37e834d273acdd8431a85ae4db141290eb8b10938acaf796df65"
+        "fingerprint_sha256": "c8ed8647c74b87059191eecb2839f12000ee441e34810f14d8c12a93e3d6af2d"
       },
       "report_verification": {
         "format": "cgate-tagged-session-differential-v1",
@@ -566,11 +566,11 @@
         {
           "role": "report",
           "path": "research/fixtures/cgate-tagged-session-differential-cmqttd.json",
-          "sha256": "4508df3323f641344581fe2d1a8521a03e450871fd597815fe5d03ed53c848be"
+          "sha256": "be992762409d98687f58b1b4798858dce5e9ee487333a5db19c8515face88d5b"
         }
       ],
       "skips": [],
-      "record_sha256": "34f5a7b6fe640cac290e22efc06644b80a18c4a872285235ca371d4bedb5588f"
+      "record_sha256": "2c06e17588e8facbbcfad7b8310d47ec9ab79dd8b0871056c4c3e1e14ff775e9"
     },
     {
       "id": "evidence:cgate-session-id-physical-applicability-v1",
@@ -611,7 +611,7 @@
         "kind": "offline",
         "identity": "source-bound review of the owned native loopback capture and local-only C-Gate path contracts"
       },
-      "source_revision": "21eaac47c508e99fe3498fa2bc08a9a86114e86b",
+      "source_revision": "9ab20f9ba109687137f36f6f31a13431f7740e1c",
       "command": "PYTHONPATH=src python3 research/cgate_session_physical_applicability.py --output research/fixtures/cgate-session-physical-applicability.json",
       "exit_code": 0,
       "invalidates_on": {
@@ -622,7 +622,7 @@
           "toolkit-cli/research/functional-obligation-pilot.json",
           "toolkit-cli/src/cbus_toolkit/cgate-contract-inventory.json"
         ],
-        "fingerprint_sha256": "4519587817a300f498b4cb162137bf001a21bd0c2e54c3de9603bb4e6895bcfb"
+        "fingerprint_sha256": "c36d7cb83a3d0d36ead775fc18b55b5d065944cedbe35545c425d5b01c46804d"
       },
       "report_verification": {
         "format": "cbus-parity-test-report-v1",
@@ -642,16 +642,16 @@
         {
           "role": "input",
           "path": "src/cbus_toolkit/cgate-contract-inventory.json",
-          "sha256": "02661c3332c9691aec1312ff2fee83f7b798658693c1a510326d95354b118919"
+          "sha256": "239027db442b3f0ef01eea993fee5e2dde6408a72e60b5ee2d871564fa7ab240"
         },
         {
           "role": "report",
           "path": "research/fixtures/cgate-session-physical-applicability.json",
-          "sha256": "6bcece9d255ef5a95dc41464b2b7c259a27d835afe2085d5c91a7caa3cb0a2f3"
+          "sha256": "0f5007b6466892844b5c124d08061dae45264504113b1bf67e9df85bbf0cabe1"
         }
       ],
       "skips": [],
-      "record_sha256": "b79ae8c31344d07896e3259d238abc597057aa8352f4a46be18cbd1f8db93f16"
+      "record_sha256": "0021d48e5f723063fcb04a71fc51c79c05286fccca248599ec21a2ebfe36283f"
     }
   ]
 }

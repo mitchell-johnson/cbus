@@ -3,8 +3,11 @@
 //! The metadata below is retained from the pinned 3.4.0.2001 daemon. It does
 //! not by itself establish runtime effects. The implemented restart effects,
 //! `command.show-responses`, `command.show-time`, `event-millis`,
-//! `event.display-oids`, `heartbeat-time`, `global-event-level`, `project.default`, and
-//! `project.start` have separate loopback oracle evidence. The native
+//! `event.display-oids`, `heartbeat-time`, `global-event-level`, `project.default`,
+//! `project.start`, the load/config change-port and display settings,
+//! `network.state-interval`, `sync-time`, and `report-new-objects` are
+//! sampled at startup (with native fixtures or pinned 3.4 decompilation).
+//! The native
 //! `global-event-level` catalogue says immediate, but its observed event
 //! delivery effect is sampled at startup. A nonnumeric saved value prevents
 //! the native command listeners from opening.

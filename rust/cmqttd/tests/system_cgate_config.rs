@@ -546,8 +546,11 @@ async fn config_native_family_is_scoped_authenticated_durable_and_keeps_mqtt_liv
     assert_eq!(
         capabilities["config_restart_effects"],
         serde_json::json!([
+            "ccp.display-oids",
+            "ccp.display-state",
             "command.show-responses",
             "command.show-time",
+            "config-change-port",
             "event-host",
             "event-millis",
             "event-mode",
@@ -555,8 +558,15 @@ async fn config_native_family_is_scoped_authenticated_durable_and_keeps_mqtt_liv
             "event.display-oids",
             "global-event-level",
             "heartbeat-time",
+            "load-change-port",
+            "load-change.buffer-size",
+            "network.state-interval",
             "project.default",
-            "project.start"
+            "project.start",
+            "report-new-objects",
+            "sync-time",
+            "use-config-change-port",
+            "use-load-change-port"
         ])
     );
     assert_eq!(

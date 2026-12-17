@@ -508,3 +508,188 @@ async fn config_event_server_and_outbound_socket_stream_without_interrupting_mqt
     ));
     std::fs::remove_file(state).unwrap();
 }
+
+// Startup load-change-port and config-change-port defaults bind ephemeral
+// loopback ports when --cgate-bind uses port 0, as this test exercises.
+#[tokio::test]
+async fn load_and_config_change_ports_stream_native_rows() {
+    let state = cbus_test_support::proc::temp_path("cgate-change-ports.json");
+    let sys = start_with(options(&state)).await;
+    wait_started(&sys).await;
+    require(STARTUP, "C-Gate load change listener", || {
+        sys.daemon
+            .stderr()
+            .contains("C-Gate load change service listening on ")
+    })
+    .await;
+    require(STARTUP, "C-Gate config change listener", || {
+        sys.daemon
+            .stderr()
+            .contains("C-Gate config change service listening on ")
+    })
+    .await;
+    let address_of = |prefix: &str| {
+        sys.daemon
+            .stderr()
+            .lines()
+            .find_map(|line| line.split_once(prefix))
+            .map(|(_, address)| address.trim().to_string())
+            .unwrap()
+    };
+    let load_address = address_of("C-Gate load change service listening on ");
+    let config_address = address_of("C-Gate config change service listening on ");
+
+    let load_stream = TcpStream::connect(&load_address).await.unwrap();
+    let config_stream = TcpStream::connect(&config_address).await.unwrap();
+    let mut load_reader = BufReader::new(load_stream);
+    let mut config_reader = BufReader::new(config_stream);
+    let (mut reader, mut writer) = command_session(&sys).await;
+
+    assert_eq!(
+        command(
+            &mut reader,
+            &mut writer,
+            "bcast",
+            "BROADCAST_EVENT SP class change-port"
+        )
+        .await,
+        "[bcast] 200 OK.\r\n"
+    );
+    let mut load_row = String::new();
+    tokio::time::timeout(Duration::from_secs(5), load_reader.read_line(&mut load_row))
+        .await
+        .expect("load-change row stalled")
+        .unwrap();
+    assert_eq!(load_row, "broadcast_event SP class change-port\r\n");
+
+    assert_eq!(
+        command(&mut reader, &mut writer, "close", "NET CLOSE //HARNESS/254").await,
+        "[close] 200 OK: //HARNESS/254\r\n"
+    );
+    let mut closed_state = String::new();
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        config_reader.read_line(&mut closed_state),
+    )
+    .await
+    .expect("config-change state row stalled")
+    .unwrap();
+    assert!(
+        closed_state.starts_with("//HARNESS/254 #State=closed"),
+        "{closed_state:?}"
+    );
+    let mut closed_interface = String::new();
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        config_reader.read_line(&mut closed_interface),
+    )
+    .await
+    .expect("config-change interface row stalled")
+    .unwrap();
+    assert!(
+        closed_interface.starts_with("//HARNESS/254 #InterfaceState=closed"),
+        "{closed_interface:?}"
+    );
+
+    let open_reply = command(&mut reader, &mut writer, "open", "NET OPEN //HARNESS/254").await;
+    assert!(
+        open_reply.ends_with("[open] 200 OK: //HARNESS/254\r\n"),
+        "{open_reply:?}"
+    );
+    let mut open_state = String::new();
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        config_reader.read_line(&mut open_state),
+    )
+    .await
+    .expect("config-change open row stalled")
+    .unwrap();
+    assert!(
+        open_state.starts_with("//HARNESS/254 #State=open"),
+        "{open_state:?}"
+    );
+    let mut open_interface = String::new();
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        config_reader.read_line(&mut open_interface),
+    )
+    .await
+    .expect("config-change open interface row stalled")
+    .unwrap();
+    assert!(
+        open_interface.starts_with("//HARNESS/254 #InterfaceState=open"),
+        "{open_interface:?}"
+    );
+
+    drop((load_reader, config_reader, reader, writer, sys));
+    std::fs::remove_file(state).unwrap();
+}
+
+#[tokio::test]
+async fn state_interval_emits_native_704_events_after_restart() {
+    let state = cbus_test_support::proc::temp_path("cgate-state-interval.json");
+    let first = start_with(options(&state)).await;
+    wait_started(&first).await;
+    let (mut reader, mut writer) = command_session(&first).await;
+    assert_eq!(
+        command(
+            &mut reader,
+            &mut writer,
+            "interval",
+            "CONFIG SET network.state-interval 1"
+        )
+        .await,
+        "[interval] 200 OK.\r\n"
+    );
+    drop((reader, writer, first));
+
+    let second = start_with(options(&state)).await;
+    wait_started(&second).await;
+    require(STARTUP, "C-Gate event listener", || {
+        second
+            .daemon
+            .stderr()
+            .contains("C-Gate event service listening on ")
+    })
+    .await;
+    let event_address = second
+        .daemon
+        .stderr()
+        .lines()
+        .find_map(|line| line.split_once("C-Gate event service listening on "))
+        .map(|(_, address)| address.trim().to_string())
+        .unwrap();
+    let stream = TcpStream::connect(event_address).await.unwrap();
+    let (event_reader, _event_writer) = stream.into_split();
+    let mut event_reader = BufReader::new(event_reader);
+    let mut observed = None;
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(6);
+    while tokio::time::Instant::now() < deadline {
+        let mut line = String::new();
+        let read = tokio::time::timeout(
+            Duration::from_millis(1500),
+            event_reader.read_line(&mut line),
+        )
+        .await;
+        if let Ok(Ok(count)) = read {
+            if count == 0 {
+                break;
+            }
+            if line.contains(" 704 //HARNESS/254 ") {
+                observed = Some(line);
+                break;
+            }
+        }
+    }
+    let line = observed.expect("periodic 704 network state event");
+    assert!(!line.starts_with("#e#"), "{line:?}");
+    assert!(line.contains("interfaceType=CNI"), "{line:?}");
+    assert!(
+        line.contains("interfaceAddress=127.0.0.1:10001"),
+        "{line:?}"
+    );
+    assert!(line.contains("state=open"), "{line:?}");
+    assert!(line.contains("interfaceState=open"), "{line:?}");
+    drop((event_reader, _event_writer, second));
+    std::fs::remove_file(state).unwrap();
+}
