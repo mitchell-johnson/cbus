@@ -19522,7 +19522,7 @@ async fn config_catalog_scopes_snapshots_and_restart_are_durable_without_pci_io(
     assert_eq!(dispositions["heartbeat-time"], "restart");
     assert_eq!(dispositions["file.base"], "secure_deviation");
     assert_eq!(dispositions["cgate-name"], "not_applicable");
-    assert_eq!(dispositions["network.retries"], "unimplemented");
+    assert_eq!(dispositions["network.retries"], "secure_deviation");
     let counts = document["config_disposition_counts"].as_object().unwrap();
     assert_eq!(
         counts

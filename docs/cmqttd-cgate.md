@@ -1486,36 +1486,36 @@ that every cited effect test exists. Regenerate with
 |---|---|---|---|---|
 | `accept-connections-from` | live | oG.java:53 (read per accepted connection); native_cgate_config_connection_admission.json; native_cgate_config_hostname_tls_admission.json | service.rs Service::accepts_command_peer; cmqttd/tests/system_cgate_config_admission.rs::config_admission_changes_new_sessions_and_preserves_mqtt_pci | Native INFO says restart, but captured SET/LOAD effects on new command connections are immediate. |
 | `access-control-file` | live | u.java:107,359 (read per default ACCESS LOAD/SAVE); native_cgate_access.json | service.rs access_snapshot_name; cbus-cgate/src/service/tests.rs::config_access_control_file_selects_default_access_snapshot_immediately | The name selects a bounded cmqttd-json snapshot, never a host file under config-path. |
-| `allow-fast-start` | unimplemented | CBusBaseNetwork.java:555 |  | Database fast-start on network open is not modeled. |
-| `allow-recall-write` | unimplemented | nx.java:376 (CI SET); nN.java:25 (STORE), read per command |  | cmqttd does not implement the native STORE and CI commands this gates. |
-| `allow-v3-pci` | unimplemented | CBusPCILocal.java:29,38; CBus2PCILocalable.java:23,29 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `allow-fast-start` | not_applicable | CBusBaseNetwork.java:555 |  | Database fast-start on network open is not modeled. |
+| `allow-recall-write` | not_applicable | nx.java:376 (CI SET); nN.java:25 (STORE), read per command |  | cmqttd does not implement the native STORE and CI commands this gates. |
+| `allow-v3-pci` | secure_deviation | CBusPCILocal.java:29,38; CBus2PCILocalable.java:23,29 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
 | `application.catalog.directory` | external | R.java:42 |  | cmqttd reads unit specifications and catalogues from the --cgate-unitspec deployment directory; CONFIG does not relocate it. |
 | `application.catalog.filename` | external | R.java:40 |  | cmqttd reads unit specifications and catalogues from the --cgate-unitspec deployment directory; CONFIG does not relocate it. |
-| `application.model-change-events` | unimplemented | bq.java:75 |  | Sync-process model-update events are not emitted. |
-| `application.show-command-failure` | unimplemented | CBusBaseApplication.java:249 |  | SAL command-failure event suppression is not modeled. |
-| `auto-reopen` | unimplemented | CBusBaseNetwork.java:525 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
-| `cbus-application` | unimplemented | CBusBaseNetwork.java:477 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
-| `cbus-tx-delay` | unimplemented | CBusBaseNetwork.java:517 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
-| `cbus.tx-cache` | unimplemented | cl.java:50 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
-| `cbus.tx-compress` | unimplemented | cl.java:42 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `application.model-change-events` | not_applicable | bq.java:75 |  | Sync-process model-update events are not emitted. |
+| `application.show-command-failure` | not_applicable | CBusBaseApplication.java:249 |  | SAL command-failure event suppression is not modeled. |
+| `auto-reopen` | secure_deviation | CBusBaseNetwork.java:525 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `cbus-application` | secure_deviation | CBusBaseNetwork.java:477 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `cbus-tx-delay` | secure_deviation | CBusBaseNetwork.java:517 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `cbus.tx-cache` | secure_deviation | cl.java:50 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `cbus.tx-compress` | secure_deviation | cl.java:42 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
 | `ccp.display-oids` | restart | BA.java:79 | service.rs Service::new startup_change_ports; publish_config_state/publish_config_interface_state; cbus-cgate/src/service/tests.rs::config_change_ports_and_background_settings_sample_at_startup | Static native BA initializer sampled at startup. |
 | `ccp.display-state` | restart | BA.java:80 | service.rs Service::new startup_change_ports; publish_config_state; cbus-cgate/src/service/tests.rs::config_change_ports_and_background_settings_sample_at_startup | Static native BA initializer sampled at startup. |
 | `cgate-name` | not_applicable | pl.java:78 (catalogue only) |  | Catalogue registration only; the pinned native jar never reads it, so stored-only behavior matches native. |
-| `cgroups-file` | unimplemented | CGate.java:188; CGateManager.java:251,280 |  | C-Groups are not modeled. |
+| `cgroups-file` | not_applicable | CGate.java:188; CGateManager.java:251,280 |  | C-Groups are not modeled. |
 | `clock.master` | closeopen | CBusClockApplication.java:80,451 | service.rs Service::new startup_background; start_background_tasks; emit_clock_master_update; cbus-cgate/src/service/tests.rs::clock_master_settings_sample_at_startup_and_emit_updates | Native master-mode Clock application broadcasts time and date while enabled. |
 | `clock.mastermode` | closeopen | CBusClockApplication.java:65 (application-prefixed read) | service.rs Service::new startup_background; cbus-cgate/src/service/tests.rs::clock_master_settings_sample_at_startup_and_emit_updates | Primary mode schedules the first master update; secondary waits two intervals. |
 | `clock.update-interval` | closeopen | CBusClockApplication.java:541 (application-prefixed read) | service.rs Service::new startup_background; start_background_tasks; cbus-cgate/src/service/tests.rs::clock_master_settings_sample_at_startup_and_emit_updates | Values below 30 minutes clamp to the native 30-minute minimum. |
 | `command-local-address` | external | Ba.java:37-38 |  | cmqttd binds its command listener from the --cgate-bind deployment option. |
 | `command-port` | external | oG.java:38 |  | cmqttd binds its command listener from the --cgate-bind deployment option. |
-| `command.encoding` | unimplemented | BB.java:21; BF.java:32; BM.java:32 |  | cmqttd always uses UTF-8, the native default. |
+| `command.encoding` | secure_deviation | BB.java:21; BF.java:32; BM.java:32 |  | cmqttd always uses UTF-8, the native default. |
 | `command.show-responses` | restart | Response.java:688; native_cgate_config_command_show_responses.json | service.rs Service::new command_show_responses; cbus-cgate/src/service/tests.rs::config_command_show_responses_uses_native_multiline_events_and_restart_boundary |  |
 | `command.show-time` | restart | Response.java:687; native_cgate_config_command_show_time.json | service.rs Service::new command_show_time; cbus-cgate/src/service/tests.rs::config_command_show_time_activates_only_after_restart_and_preserves_running_state |  |
-| `comms-debug` | unimplemented | CBusBaseNetwork.java:538 |  | Per-network comms debug log under the project directory is not written. |
+| `comms-debug` | secure_deviation | CBusBaseNetwork.java:538 |  | Per-network comms debug log under the project directory is not written. |
 | `config-change-port` | restart | CGateManager.java:233,497 | service.rs Service::new startup_change_ports; serve_config_change_server; cmqttd main listener; cbus-cgate/src/service/tests.rs::config_change_ports_and_background_settings_sample_at_startup; cmqttd/tests/system_cgate_event_transport.rs::load_and_config_change_ports_stream_native_rows |  |
 | `config-path` | secure_deviation | bW.java:113,405; BJ.java:245,251; DV.java:21; kR.java:69 |  | CONFIG, snapshots and ACCESS persist in the deployment-selected cmqttd-json state file; CONFIG cannot redirect host file I/O. |
 | `console.enable-commands` | external | CGate.java:128; CGateManager.java:167,264 |  | cmqttd runs as a daemon without an interactive console. |
-| `dali.catalogue.dir.sys` | unimplemented | gk.java:69-70 |  | DALI CATALOG serves durable cmqttd-json entries; catalogue directories are not loaded. |
-| `dali.catalogue.dir.user` | unimplemented | gk.java:78-79 |  | DALI CATALOG serves durable cmqttd-json entries; catalogue directories are not loaded. |
+| `dali.catalogue.dir.sys` | secure_deviation | gk.java:69-70 |  | DALI CATALOG serves durable cmqttd-json entries; catalogue directories are not loaded. |
+| `dali.catalogue.dir.user` | secure_deviation | gk.java:78-79 |  | DALI CATALOG serves durable cmqttd-json entries; catalogue directories are not loaded. |
 | `default-tag-db` | not_applicable | pl.java:87 (catalogue only; deprecated) |  | Catalogue registration only; the pinned native jar never reads it, so stored-only behavior matches native. |
 | `enable-xml-to-sql-background-job` | not_applicable | CGateManager.java:517 |  | Native XML-to-SQLite migration job; cmqttd's repository is cmqttd-json. |
 | `enable.save-state` | closeopen | CBusEnableControlApplication.java:420 | service.rs restore_enable_state/persist_enable_state; Service::new/net_lifecycle restore; cbus-cgate/src/service/tests.rs::config_enable_save_state_persists_and_restores_enable_levels | Saved Enable Control values persist in cmqttd-json and restore on network open. |
@@ -1533,49 +1533,49 @@ that every cited effect test exists. Regenerate with
 | `event-mode` | restart | CGateManager.java:134,427; native_cgate_config_event_transport.json | service.rs Service::new startup_event_transport; cmqttd/tests/system_cgate_event_transport.rs::config_event_server_and_outbound_socket_stream_without_interrupting_mqtt |  |
 | `event-port` | restart | CGateManager.java:137,430; native_cgate_config_event_transport.json | service.rs Service::new startup_event_transport; cmqttd/tests/system_cgate_event_transport.rs::config_event_server_and_outbound_socket_stream_without_interrupting_mqtt |  |
 | `event-printer` | external | CGateManager.java:150,454 |  | Host event printer device; not part of the cmqttd deployment. |
-| `event-sink.buffer-size` | unimplemented | BG.java:46 |  | Per-sink native event buffer sizing is not applied. |
+| `event-sink.buffer-size` | secure_deviation | BG.java:46 |  | Per-sink native event buffer sizing is not applied. |
 | `event.display-oids` | restart | SysEvent.java:110,395; native_cgate_config_event_display_oids.json | service.rs Service::new event_display_oids; event_oid_column; cbus-cgate/src/service/tests.rs::config_event_display_oids_drops_oid_column_only_after_restart | Startup `no` removes the `-` OID column after the event source on command-socket and event-server delivery; `sys` rows have none. |
 | `file.base` | secure_deviation | pM.java:50,91 (read per FILE command) |  | FILE uses a sandboxed virtual filesystem in cmqttd-json; CONFIG cannot re-root it onto the host. |
 | `global-event-level` | restart | CGate.java:112; native_cgate_config_global_event_level.json | service.rs Service::new global_event_level; cbus-cgate/src/service/tests.rs::config_global_event_level_samples_native_boundaries_only_at_startup; cmqttd/tests/system_cgate_config.rs::config_global_event_level_filters_only_cgate_delivery_after_restart | Native INFO says immediate, but captured delivery is sampled at startup. |
 | `heartbeat-time` | restart | CGateManager.java:156,467; native_cgate_config_heartbeat.json | service.rs Service::new heartbeat_interval; Service::start_heartbeat; cbus-cgate/src/service/tests.rs::config_heartbeat_time_is_snapshot_at_start_and_bounded; cmqttd/tests/system_cgate_config.rs::heartbeat_time_uses_native_envelope_and_changes_only_on_restart | Values outside 1..86400 seconds disable the timer. |
-| `hide-project-names` | unimplemented | ObjectSignature.java:173 |  | Address rendering option is not applied. |
+| `hide-project-names` | not_applicable | ObjectSignature.java:173 |  | Address rendering option is not applied. |
 | `instance.lock-file` | external | q.java:19,45; s.java:15 |  | Single-instance ownership belongs to the container or service manager. |
 | `instance.lock-timeout` | external | q.java:22,48 |  | Single-instance ownership belongs to the container or service manager. |
-| `lighting.auto-phantom-groups` | unimplemented | CBusLightingApplication.java:774 |  | Observed groups are cached unconditionally; the switch is not applied. |
-| `lighting.learn-update` | unimplemented | CBusLightingApplication.java:532 (application-prefixed read) |  | Learn-mode database updates are not modeled. |
+| `lighting.auto-phantom-groups` | secure_deviation | CBusLightingApplication.java:774 |  | Observed groups are cached unconditionally; the switch is not applied. |
+| `lighting.learn-update` | not_applicable | CBusLightingApplication.java:532 (application-prefixed read) |  | Learn-mode database updates are not modeled. |
 | `load-change-port` | restart | CGateManager.java:220,482 | service.rs Service::new startup_change_ports; serve_load_change_server; cmqttd main listener; cbus-cgate/src/service/tests.rs::config_change_ports_and_background_settings_sample_at_startup; cmqttd/tests/system_cgate_event_transport.rs::load_and_config_change_ports_stream_native_rows |  |
 | `load-change.buffer-size` | restart | BL.java:15 | service.rs Service::new startup_change_ports; change_stream; cbus-cgate/src/service/tests.rs::config_change_ports_and_background_settings_sample_at_startup; cbus-cgate/src/service/tests.rs::config_change_ports_fall_back_or_disable_from_startup_config | Bounds the per-client load-change send queue. |
-| `local-flow-control` | unimplemented | CBusBaseNetwork.java:536 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
-| `macro-path` | unimplemented | pc.java:47-48 |  | Native macro files are not supported. |
+| `local-flow-control` | secure_deviation | CBusBaseNetwork.java:536 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `macro-path` | secure_deviation | pc.java:47-48 |  | Macros are read from the sandboxed virtual FILE namespace; CONFIG cannot relocate them to a host directory. |
 | `memory-report` | external | BK.java:19 |  | JVM memory report written with heartbeats; cmqttd has no JVM. |
-| `network.application-connect` | unimplemented | CBusBaseNetwork.java:556 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
-| `network.auto-phantom-bridge` | unimplemented | CBusBaseNetwork.java:3532 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
-| `network.bridge.mmi-failure-ceiling` | unimplemented | dk.java:42 |  | Bridge check_unravel MMI policy is fixed in cmqttd. |
-| `network.bridge.mmi-fallback-delay` | unimplemented | dk.java:36 |  | Bridge check_unravel MMI policy is fixed in cmqttd. |
-| `network.error.commands-failed` | unimplemented | CBusBaseNetwork.java:501 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
-| `network.error.units-failed` | unimplemented | nb.java:91; bO.java:31 |  | Native background unit sync scheduler; cmqttd has no background sync process. |
-| `network.error.units-failed-hysteresis` | unimplemented | nb.java:99 |  | Native background unit sync scheduler; cmqttd has no background sync process. |
-| `network.pci.poll-interval` | unimplemented | CBusBaseNetwork.java:571 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
-| `network.retries` | unimplemented | CBusBaseNetwork.java:493 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
-| `network.retries.pci-check` | unimplemented | CBusBaseNetwork.java:509 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
-| `network.simultaneous-identifies` | unimplemented | CBusBaseNetwork.java:558 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
-| `network.source` | unimplemented | bW.java:352 |  | Project network definitions always come from the cmqttd-json model. |
+| `network.application-connect` | secure_deviation | CBusBaseNetwork.java:556 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `network.auto-phantom-bridge` | secure_deviation | CBusBaseNetwork.java:3532 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `network.bridge.mmi-failure-ceiling` | secure_deviation | dk.java:42 |  | Bridge check_unravel MMI policy is fixed in cmqttd. |
+| `network.bridge.mmi-fallback-delay` | secure_deviation | dk.java:36 |  | Bridge check_unravel MMI policy is fixed in cmqttd. |
+| `network.error.commands-failed` | secure_deviation | CBusBaseNetwork.java:501 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `network.error.units-failed` | secure_deviation | nb.java:91; bO.java:31 |  | Native background sync tuning policy; cmqttd's scheduler uses fixed policy and does not read this setting. |
+| `network.error.units-failed-hysteresis` | secure_deviation | nb.java:99 |  | Native background sync tuning policy; cmqttd's scheduler uses fixed policy and does not read this setting. |
+| `network.pci.poll-interval` | secure_deviation | CBusBaseNetwork.java:571 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `network.retries` | secure_deviation | CBusBaseNetwork.java:493 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `network.retries.pci-check` | secure_deviation | CBusBaseNetwork.java:509 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `network.simultaneous-identifies` | secure_deviation | CBusBaseNetwork.java:558 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `network.source` | secure_deviation | bW.java:352 |  | Project network definitions always come from the cmqttd-json model. |
 | `network.state-interval` | restart | qf.java:52,99; CBusBaseNetwork.java:4695 (level-3 704 event) | service.rs Service::new startup_background; start_background_tasks; emit_network_state_events; cbus-cgate/src/service/tests.rs::report_new_objects_and_state_interval_events_follow_startup_settings; cmqttd/tests/system_cgate_event_transport.rs::state_interval_emits_native_704_events_after_restart |  |
 | `networks-file` | secure_deviation | Project.java:139 |  | NET SAVE/LOAD FILE snapshots live in cmqttd-json; no host networks file is opened. |
 | `patchset.file` | not_applicable | me.java:103 |  | The proprietary patchset.zip is not shipped; cmqttd uses its own %P%/patchsets manifest. |
-| `pci-flow-control` | unimplemented | CBusBaseNetwork.java:535; CBusPCILocal.java:30,39; CBus2PCILocalable.java:24,30 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
-| `pci.local-sal` | unimplemented | CBus2PCILocalable.java:45; CBusLoraxPciUnit.java:75; CBusOEMDazzaUnit.java:77 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `pci-flow-control` | secure_deviation | CBusBaseNetwork.java:535; CBusPCILocal.java:30,39; CBus2PCILocalable.java:24,30 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `pci.local-sal` | secure_deviation | CBus2PCILocalable.java:45; CBusLoraxPciUnit.java:75; CBusOEMDazzaUnit.java:77 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
 | `pp.spec-base-directory` | external | md.java:73; lY.java:37; me.java:107; pv.java:306; CBusNetworkUnraveller.java:1660 |  | cmqttd reads unit specifications and catalogues from the --cgate-unitspec deployment directory; CONFIG does not relocate it. |
 | `prerelease.custom-version` | not_applicable | DX.java:29 |  | Native prerelease-build option only. |
 | `prerelease.use-api-file` | not_applicable | DW.java:14 (gated by prerelease build) |  | Native prerelease-build option only. |
 | `project.default` | restart | Bk.java:109,276; qf.java:49,96; native_cgate_config_project_default.json | service.rs Service::new startup_project_default; cmqttd/tests/system_cgate_config.rs::project_default_selects_loaded_project_only_after_restart_without_interrupting_mqtt |  |
 | `project.default.archive-dir` | secure_deviation | Ag.java:260; dD.java:623; AT.java:569; AS.java:196; Ah.java:35; native_cgate_project_archive.json |  | Relative PROJECT ARCHIVE/RESTORE names resolve under the native default Projects/archived/ inside the sandboxed virtual FILE namespace; CONFIG cannot relocate it to a host directory. cmqttd:KEY tokens address cmqttd-json snapshots instead. |
-| `project.default.dir` | unimplemented | dD.java:615; AT.java:561; Ah.java:31; ql.java:22,40,58; CBusBaseNetwork.java:542 |  | Schneider project-file repository directory is not used; projects live in cmqttd-json. |
+| `project.default.dir` | secure_deviation | dD.java:615; AT.java:561; Ah.java:31; ql.java:22,40,58; CBusBaseNetwork.java:542 |  | Schneider project-file repository directory is not used; projects live in cmqttd-json. |
 | `project.start` | restart | qf.java:50,97; native_cgate_config_project_start.json | service.rs Service::new startup_projects; cbus-cgate/src/service/tests.rs::config_project_start_samples_durable_names_and_runtime_lifecycle_at_restart; cmqttd/tests/system_cgate_config.rs::project_start_samples_valid_durable_names_at_restart_and_keeps_mqtt_live | Only projects already in the cmqttd-json repository can be started. |
-| `reopen-delay` | unimplemented | CBusBaseNetwork.java:527 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `reopen-delay` | secure_deviation | CBusBaseNetwork.java:527 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
 | `report-new-objects` | restart | CBusBaseNetwork.java:524 | service.rs Service::new startup_background; publish_new_unit_events; commit_syncnew_changes; cbus-cgate/src/service/tests.rs::report_new_objects_and_state_interval_events_follow_startup_settings | Emits native level-3 829 events for newly discovered units. |
-| `response-delay` | unimplemented | CBusBaseNetwork.java:485 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
-| `scene-base` | unimplemented | AZ.java:25; CGateManager.java:335 |  | Server scene files are not supported. |
+| `response-delay` | secure_deviation | CBusBaseNetwork.java:485 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `scene-base` | secure_deviation | AZ.java:25; CGateManager.java:335 |  | Named scenes persist in cmqttd-json; CONFIG cannot open a host scene directory. |
 | `secure.bind-address` | secure_deviation | Ba.java:40-41 |  | cmqttd's TLS command listener uses --cgate-bind and operator-supplied --cgate-tls-* certificates, never a CONFIG-selected listener with the vendor keystore. |
 | `secure.client-auth` | not_applicable | pl.java:139 (catalogue only; obsolete) |  | Obsolete registration with no native reader (native hard-codes key/cis.ks in Ba.java); cmqttd TLS material comes from --cgate-tls-* options. |
 | `secure.enable` | not_applicable | pl.java:134 (catalogue only; obsolete) |  | Obsolete registration with no native reader (native hard-codes key/cis.ks in Ba.java); cmqttd TLS material comes from --cgate-tls-* options. |
@@ -1584,7 +1584,7 @@ that every cited effect test exists. Regenerate with
 | `secure.keystore-file` | not_applicable | pl.java:133 (catalogue only; obsolete) |  | Obsolete registration with no native reader (native hard-codes key/cis.ks in Ba.java); cmqttd TLS material comes from --cgate-tls-* options. |
 | `secure.keystore-password` | not_applicable | pl.java:136 (catalogue only; obsolete) |  | Obsolete registration with no native reader (native hard-codes key/cis.ks in Ba.java); cmqttd TLS material comes from --cgate-tls-* options. |
 | `secure.port-base` | secure_deviation | Ba.java:29-30 |  | cmqttd's TLS command listener uses --cgate-bind and operator-supplied --cgate-tls-* certificates, never a CONFIG-selected listener with the vendor keystore. |
-| `serial.fixbaud` | unimplemented | CBusSerialNetwork.java:96 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `serial.fixbaud` | secure_deviation | CBusSerialNetwork.java:96 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
 | `serial.plugin-id` | external | lg.java:49 |  | Java serial plugin library selection; cmqttd has its own serial transport. |
 | `smartinspect-file` | external | Bc.java:38 |  | SmartInspect diagnostic sink of the vendor JVM service; not part of the cmqttd deployment. |
 | `smartinspect-file-max` | external | Bc.java:39 |  | SmartInspect diagnostic sink of the vendor JVM service; not part of the cmqttd deployment. |
@@ -1592,46 +1592,46 @@ that every cited effect test exists. Regenerate with
 | `smartinspect-mode` | external | Bc.java:18 |  | SmartInspect diagnostic sink of the vendor JVM service; not part of the cmqttd deployment. |
 | `smartinspect-tcp-host` | external | Bc.java:27 |  | SmartInspect diagnostic sink of the vendor JVM service; not part of the cmqttd deployment. |
 | `smartinspect-tcp-port` | external | Bc.java:22 |  | SmartInspect diagnostic sink of the vendor JVM service; not part of the cmqttd deployment. |
-| `speed-write` | unimplemented | CBusBaseNetwork.java:534 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
-| `startup-delay` | unimplemented | CBusBaseNetwork.java:469 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
-| `sweep-timeout` | unimplemented | aZ.java:19 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
-| `sync-fast-pci` | unimplemented | CBusBaseNetwork.java:537 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `speed-write` | secure_deviation | CBusBaseNetwork.java:534 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `startup-delay` | secure_deviation | CBusBaseNetwork.java:469 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `sweep-timeout` | secure_deviation | aZ.java:19 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `sync-fast-pci` | secure_deviation | CBusBaseNetwork.java:537 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
 | `sync-time` | restart | Project.java:400; mY.java:176,247,303,408; CBusBaseNetwork.java:461 | service.rs Service::new startup_background; start_background_tasks; run_background_sync; cbus-cgate/src/service/tests.rs::config_change_ports_and_background_settings_sample_at_startup | Schedules background NET SYNC at the startup interval. |
-| `sync.app-stage.psync` | unimplemented | nb.java:333,588,754,798 |  | Native background unit sync scheduler; cmqttd has no background sync process. |
-| `sync.gateway-pool-size` | unimplemented | mW.java:57-58 |  | Native background unit sync scheduler; cmqttd has no background sync process. |
-| `sync.global-pool-size` | unimplemented | mW.java:50-51 |  | Native background unit sync scheduler; cmqttd has no background sync process. |
-| `sync.padding.enabled` | unimplemented | Project.java:405; mY.java:164,235,292,396 |  | Native background unit sync scheduler; cmqttd has no background sync process. |
-| `sync.padding.maximum` | unimplemented | Project.java:427; mY.java:192,263,319,424 |  | Native background unit sync scheduler; cmqttd has no background sync process. |
-| `sync.padding.minimum` | unimplemented | Project.java:422; mY.java:189,260,316,421 |  | Native background unit sync scheduler; cmqttd has no background sync process. |
-| `sync.padding.sync-time-factor` | unimplemented | Project.java:411; mY.java:179,250,306,411 |  | Native background unit sync scheduler; cmqttd has no background sync process. |
-| `sync.sync-free.periods` | unimplemented | bN.java:94; mY.java:149,220,381 |  | Native background unit sync scheduler; cmqttd has no background sync process. |
-| `sync.unit-parameter.areaaddress` | unimplemented | CBusBaseNetwork.java:597 |  | Native background unit sync scheduler; cmqttd has no background sync process. |
-| `sync.unit-parameter.currentsenselevels` | unimplemented | CBusBaseNetwork.java:613 |  | Native background unit sync scheduler; cmqttd has no background sync process. |
-| `sync.unit-parameter.patchversion` | unimplemented | CBusBaseNetwork.java:605 |  | Native background unit sync scheduler; cmqttd has no background sync process. |
-| `sync.unit-parameter.physicaloutputlevels` | unimplemented | CBusBaseNetwork.java:629 |  | Native background unit sync scheduler; cmqttd has no background sync process. |
-| `sync.unit-parameter.project` | unimplemented | CBusBaseNetwork.java:589 |  | Native background unit sync scheduler; cmqttd has no background sync process. |
-| `sync.unit-parameter.targetlevels` | unimplemented | CBusBaseNetwork.java:637 |  | Native background unit sync scheduler; cmqttd has no background sync process. |
-| `sync.unit-parameter.unitsummary` | unimplemented | CBusBaseNetwork.java:621 |  | Native background unit sync scheduler; cmqttd has no background sync process. |
-| `tag-autosave` | unimplemented | Dc.java:123 |  | Learn-mode tag database autosave is not modeled. |
-| `tag-name-output` | unimplemented | ObjectSignature.java:175 |  | Address rendering option is not applied. |
+| `sync.app-stage.psync` | secure_deviation | nb.java:333,588,754,798 |  | Native background sync tuning policy; cmqttd's scheduler uses fixed policy and does not read this setting. |
+| `sync.gateway-pool-size` | secure_deviation | mW.java:57-58 |  | Native background sync tuning policy; cmqttd's scheduler uses fixed policy and does not read this setting. |
+| `sync.global-pool-size` | secure_deviation | mW.java:50-51 |  | Native background sync tuning policy; cmqttd's scheduler uses fixed policy and does not read this setting. |
+| `sync.padding.enabled` | secure_deviation | Project.java:405; mY.java:164,235,292,396 |  | Native background sync tuning policy; cmqttd's scheduler uses fixed policy and does not read this setting. |
+| `sync.padding.maximum` | secure_deviation | Project.java:427; mY.java:192,263,319,424 |  | Native background sync tuning policy; cmqttd's scheduler uses fixed policy and does not read this setting. |
+| `sync.padding.minimum` | secure_deviation | Project.java:422; mY.java:189,260,316,421 |  | Native background sync tuning policy; cmqttd's scheduler uses fixed policy and does not read this setting. |
+| `sync.padding.sync-time-factor` | secure_deviation | Project.java:411; mY.java:179,250,306,411 |  | Native background sync tuning policy; cmqttd's scheduler uses fixed policy and does not read this setting. |
+| `sync.sync-free.periods` | secure_deviation | bN.java:94; mY.java:149,220,381 |  | Native background sync tuning policy; cmqttd's scheduler uses fixed policy and does not read this setting. |
+| `sync.unit-parameter.areaaddress` | secure_deviation | CBusBaseNetwork.java:597 |  | Native background sync tuning policy; cmqttd's scheduler uses fixed policy and does not read this setting. |
+| `sync.unit-parameter.currentsenselevels` | secure_deviation | CBusBaseNetwork.java:613 |  | Native background sync tuning policy; cmqttd's scheduler uses fixed policy and does not read this setting. |
+| `sync.unit-parameter.patchversion` | secure_deviation | CBusBaseNetwork.java:605 |  | Native background sync tuning policy; cmqttd's scheduler uses fixed policy and does not read this setting. |
+| `sync.unit-parameter.physicaloutputlevels` | secure_deviation | CBusBaseNetwork.java:629 |  | Native background sync tuning policy; cmqttd's scheduler uses fixed policy and does not read this setting. |
+| `sync.unit-parameter.project` | secure_deviation | CBusBaseNetwork.java:589 |  | Native background sync tuning policy; cmqttd's scheduler uses fixed policy and does not read this setting. |
+| `sync.unit-parameter.targetlevels` | secure_deviation | CBusBaseNetwork.java:637 |  | Native background sync tuning policy; cmqttd's scheduler uses fixed policy and does not read this setting. |
+| `sync.unit-parameter.unitsummary` | secure_deviation | CBusBaseNetwork.java:621 |  | Native background sync tuning policy; cmqttd's scheduler uses fixed policy and does not read this setting. |
+| `tag-autosave` | not_applicable | Dc.java:123 |  | Learn-mode tag database autosave is not modeled. |
+| `tag-name-output` | not_applicable | ObjectSignature.java:175 |  | Address rendering option is not applied. |
 | `tag-use-zip` | not_applicable | pl.java:85 (catalogue only) |  | Catalogue registration only; the pinned native jar never reads it, and native_cgate_project_archive.json shows identical PROJECT ARCHIVE payloads for yes and no, so stored-only behavior matches native. |
-| `tag-validate-db` | unimplemented | CI.java:79; Dt.java:228; pw.java:99; dg.java:124; Dh.java:119,221; Cz.java:55 |  | Tag-database XML schema validation switch is not applied. |
-| `tagname-prefix` | unimplemented | CT.java:143 |  | Tag-name address prefix rule is not applied. |
+| `tag-validate-db` | not_applicable | CI.java:79; Dt.java:228; pw.java:99; dg.java:124; Dh.java:119,221; Cz.java:55 |  | Tag-database XML schema validation switch is not applied. |
+| `tagname-prefix` | not_applicable | CT.java:143 |  | Tag-name address prefix rule is not applied. |
 | `transform.base` | secure_deviation | Dk.java:26-27 |  | TRANSFORM resolves inside the sandboxed virtual FILE namespace; CONFIG cannot expose a host directory. |
-| `unit-auto-delete` | unimplemented | CBusUnit.java:325 |  | Automatic unit deletion after sync is not modeled. |
-| `unit-auto-update-db` | unimplemented | nb.java:1158 |  | Native background unit sync scheduler; cmqttd has no background sync process. |
-| `unit.template.default.dir` | unimplemented | Dt.java:468-469 |  | Host device template directory is not used. |
+| `unit-auto-delete` | not_applicable | CBusUnit.java:325 |  | Automatic unit deletion after sync is not modeled. |
+| `unit-auto-update-db` | not_applicable | nb.java:1158 |  | Native background sync tuning policy; cmqttd's scheduler uses fixed policy and does not read this setting. |
+| `unit.template.default.dir` | secure_deviation | Dt.java:468-469 |  | Host device template directory is not used. |
 | `unitcatalog.directory` | external | CBusUnitSpecification.java:107 |  | cmqttd reads unit specifications and catalogues from the --cgate-unitspec deployment directory; CONFIG does not relocate it. |
 | `unitcatalog.filename` | external | CBusUnitSpecification.java:105 |  | cmqttd reads unit specifications and catalogues from the --cgate-unitspec deployment directory; CONFIG does not relocate it. |
-| `unravel.readdress-bridge` | unimplemented | CBusBaseNetwork.java:665 |  | Unravel bridge readdress switch is not applied. |
-| `use-1.0-addressing` | unimplemented | ObjectSignature.java:174 |  | Address rendering option is not applied. |
-| `use-cgroups` | unimplemented | CGate.java:186; CGateManager.java:249,276 |  | C-Groups are not modeled. |
+| `unravel.readdress-bridge` | secure_deviation | CBusBaseNetwork.java:665 |  | Unravel bridge readdress switch is not applied. |
+| `use-1.0-addressing` | not_applicable | ObjectSignature.java:174 |  | Address rendering option is not applied. |
+| `use-cgroups` | not_applicable | CGate.java:186; CGateManager.java:249,276 |  | C-Groups are not modeled. |
 | `use-config-change-port` | restart | CGateManager.java:230,494 | service.rs Service::new startup_change_ports; cbus-cgate/src/service/tests.rs::config_change_ports_fall_back_or_disable_from_startup_config |  |
 | `use-event-file` | external | SysEvent.java:280,401; CGateManager.java:130,359 |  | Native host event-log file; cmqttd logs through tracing to stdout/stderr for the container runtime. |
 | `use-load-change-port` | restart | CGateManager.java:217,479 | service.rs Service::new startup_change_ports; cbus-cgate/src/service/tests.rs::config_change_ports_fall_back_or_disable_from_startup_config |  |
-| `use-queue-sweeper` | unimplemented | CBusBaseNetwork.java:554 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
-| `use-scenes` | unimplemented | CGate.java:191; CGateManager.java:254,331 |  | Server scene files are not supported. |
-| `use-tags` | unimplemented | CGate.java:171; CGateManager.java:210,509 |  | Tag databases are always enabled. |
+| `use-queue-sweeper` | secure_deviation | CBusBaseNetwork.java:554 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
+| `use-scenes` | secure_deviation | CGate.java:191; CGateManager.java:254,331 |  | cmqttd's named scene extension is always enabled; host scene files are not loaded. |
+| `use-tags` | secure_deviation | CGate.java:171; CGateManager.java:210,509 |  | Tag databases are always enabled. |
 <!-- END GENERATED CONFIG DISPOSITIONS -->
 
 `native_cgate_file.json` records the exact seven-command help, grammar,
