@@ -1502,9 +1502,9 @@ that every cited effect test exists. Regenerate with
 | `ccp.display-state` | restart | BA.java:80 | service.rs Service::new startup_change_ports; publish_config_state; cbus-cgate/src/service/tests.rs::config_change_ports_and_background_settings_sample_at_startup | Static native BA initializer sampled at startup. |
 | `cgate-name` | not_applicable | pl.java:78 (catalogue only) |  | Catalogue registration only; the pinned native jar never reads it, so stored-only behavior matches native. |
 | `cgroups-file` | unimplemented | CGate.java:188; CGateManager.java:251,280 |  | C-Groups are not modeled. |
-| `clock.master` | unimplemented | CBusClockApplication.java:80,451 |  | Clock master operation is not modeled. |
-| `clock.mastermode` | unimplemented | CBusClockApplication.java:65 (application-prefixed read) |  | Clock master operation is not modeled. |
-| `clock.update-interval` | unimplemented | CBusClockApplication.java:541 (application-prefixed read) |  | Clock master operation is not modeled. |
+| `clock.master` | closeopen | CBusClockApplication.java:80,451 | service.rs Service::new startup_background; start_background_tasks; emit_clock_master_update; cbus-cgate/src/service/tests.rs::clock_master_settings_sample_at_startup_and_emit_updates | Native master-mode Clock application broadcasts time and date while enabled. |
+| `clock.mastermode` | closeopen | CBusClockApplication.java:65 (application-prefixed read) | service.rs Service::new startup_background; cbus-cgate/src/service/tests.rs::clock_master_settings_sample_at_startup_and_emit_updates | Primary mode schedules the first master update; secondary waits two intervals. |
+| `clock.update-interval` | closeopen | CBusClockApplication.java:541 (application-prefixed read) | service.rs Service::new startup_background; start_background_tasks; cbus-cgate/src/service/tests.rs::clock_master_settings_sample_at_startup_and_emit_updates | Values below 30 minutes clamp to the native 30-minute minimum. |
 | `command-local-address` | external | Ba.java:37-38 |  | cmqttd binds its command listener from the --cgate-bind deployment option. |
 | `command-port` | external | oG.java:38 |  | cmqttd binds its command listener from the --cgate-bind deployment option. |
 | `command.encoding` | unimplemented | BB.java:21; BF.java:32; BM.java:32 |  | cmqttd always uses UTF-8, the native default. |

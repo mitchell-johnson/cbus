@@ -858,6 +858,9 @@ pub struct StartupBackground {
     pub state_interval: Option<Duration>,
     pub sync_time: Option<Duration>,
     pub report_new_objects: bool,
+    pub clock_master: bool,
+    pub clock_master_primary: bool,
+    pub clock_update_interval: Duration,
 }
 
 fn startup_change_port(
@@ -2242,10 +2245,26 @@ impl Service {
         let report_new_objects = config_parameter("report-new-objects")
             .and_then(|parameter| config_object_value(&model, &network_config, parameter).ok())
             .is_some_and(|value| value.eq_ignore_ascii_case("yes"));
+        let clock_master = config_parameter("clock.master")
+            .and_then(|parameter| config_object_value(&model, &network_config, parameter).ok())
+            .is_some_and(|value| value.eq_ignore_ascii_case("yes"));
+        let clock_master_primary = config_parameter("clock.mastermode")
+            .and_then(|parameter| config_object_value(&model, &network_config, parameter).ok())
+            .is_some_and(|value| value.eq_ignore_ascii_case("primary"));
+        let clock_update_minutes = config_parameter("clock.update-interval")
+            .and_then(|parameter| config_object_value(&model, &network_config, parameter).ok())
+            .and_then(|value| value.parse::<i64>().ok())
+            .unwrap_or(30)
+            .max(30);
+        let clock_update_interval =
+            Duration::from_secs((clock_update_minutes as u64).saturating_mul(60));
         let startup_background = StartupBackground {
             state_interval,
             sync_time,
             report_new_objects,
+            clock_master,
+            clock_master_primary,
+            clock_update_interval,
         };
         // The owned startup sweep covers 0..9 and the numeric boundaries -1
         // and 10. Native startup with text or blank throws NumberFormatException
@@ -16100,6 +16119,75 @@ impl Service {
                     service.run_background_sync().await;
                 }
             });
+        }
+        if self.startup_background.clock_master {
+            let interval = self.startup_background.clock_update_interval;
+            let initial = if self.startup_background.clock_master_primary {
+                Duration::from_secs(60)
+            } else {
+                interval.saturating_mul(2)
+            };
+            let weak = Arc::downgrade(self);
+            tokio::spawn(async move {
+                tokio::time::sleep(initial).await;
+                loop {
+                    let Some(service) = weak.upgrade() else {
+                        break;
+                    };
+                    service.emit_clock_master_update().await;
+                    drop(service);
+                    tokio::time::sleep(interval).await;
+                }
+            });
+        }
+    }
+
+    /// Native primary/master Clock application broadcast: send the current
+    /// local time and date to application 223 as confirmed multicast SALs.
+    pub async fn emit_clock_master_update(&self) {
+        if !self.startup_background.clock_master {
+            return;
+        }
+        let pci = self.pci.read().await.clone();
+        if !pci.is_connected() {
+            return;
+        }
+        let now = Local::now();
+        let (hour, minute, second) = (now.hour() as u8, now.minute() as u8, now.second() as u8);
+        let (year, month, day) = (now.year() as u16, now.month() as u8, now.day() as u8);
+        let time_text = format!("{hour:02}:{minute:02}:{second:02}");
+        let date_text = format!("{year:04}-{month:02}-{day:02}");
+        for (sal, key, value) in [
+            (
+                Sal::ClockUpdateTime {
+                    hour,
+                    minute,
+                    second,
+                },
+                "CLOCK TIME",
+                time_text,
+            ),
+            (
+                Sal::ClockUpdateDate { year, month, day },
+                "CLOCK DATE",
+                date_text,
+            ),
+        ] {
+            let packet = Packet::PointToMultipoint {
+                meta: Meta::new(true, 0),
+                application: 223,
+                sals: vec![sal],
+            };
+            match pci.send_confirmed(&packet).await {
+                Ok(()) => {
+                    self.model
+                        .lock()
+                        .await
+                        .application_state
+                        .insert(key.to_string(), value);
+                }
+                Err(error) => tracing::debug!("C-Gate clock master update failed: {error}"),
+            }
         }
     }
 

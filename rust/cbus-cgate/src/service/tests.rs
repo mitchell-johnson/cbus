@@ -23969,3 +23969,40 @@ async fn config_enable_save_state_persists_and_restores_enable_levels() {
     drop(third);
     std::fs::remove_file(path).unwrap();
 }
+
+#[tokio::test]
+async fn clock_master_settings_sample_at_startup_and_emit_updates() {
+    let path = state_path();
+    let (pci_client, _remote) = pci();
+    let first = Service::new(&fixture(), None, path.clone(), pci_client, None).unwrap();
+    let mut client = ClientState::default();
+    for (tag, command) in [
+        ("master", "CONFIG OBSET //HARNESS/254 clock.master yes"),
+        (
+            "mode",
+            "CONFIG OBSET //HARNESS/254 clock.mastermode primary",
+        ),
+        (
+            "interval",
+            "CONFIG OBSET //HARNESS/254 clock.update-interval 5",
+        ),
+    ] {
+        let reply = first
+            .handle(&mut client, &format!("[{tag}] {command}"))
+            .await;
+        assert_eq!(reply.status, 200, "{command}: {reply:?}");
+    }
+    drop(first);
+
+    let (pci_client, _remote) = pci();
+    let service = Service::new(&fixture(), None, path.clone(), pci_client, None).unwrap();
+    let background = service.startup_background();
+    assert!(background.clock_master);
+    assert!(background.clock_master_primary);
+    assert_eq!(
+        background.clock_update_interval,
+        Duration::from_secs(30 * 60)
+    );
+    drop(service);
+    std::fs::remove_file(path).unwrap();
+}

@@ -9,13 +9,13 @@
   "vendor_jar_sha256": "3ec483945102b1355e06163e3ec964797629eb1c5aa50a525f859e5f14ced630",
   "rust_artifact": {
     "path": "/Volumes/external/cbus-toolkit-storage-20260915-v2/rust-target/debug/cgate-mock",
-    "sha256": "d05f8c39dd740be8b78147a1ca1f8140c15e4e3d2af086929c36599d6ad65154",
+    "sha256": "eadab8512acadf906f0e17e6077aaa4266d362f3c1ee503d1446945f620770ff",
     "provenance": "current-build"
   },
-  "source_revision": "ed3da9c6eda551e530727339c5c30aa279e89d00",
+  "source_revision": "db7d9f24e800f05f99c94bbfe0b9a3986086b4ed",
   "source_fingerprint": {
     ".github/workflows/ci.yml": "cd900a1beb029b5152460e0f2c8523722650e37cfe164f305e57bccc00385d82",
-    "docs/cmqttd-cgate.md": "504995872b8bdd051078473ce7707c1070fd9f20632896426dfdb9d0610b1f6a",
+    "docs/cmqttd-cgate.md": "d65475c6a5c9d821e1dd83515da8c613759d4c832c7842d781a55df834a6c283",
     "rust/Cargo.lock": "c137cde220381baa85eb156702e7bad75c3793410d9ce2e67cef6bf7f289aea0",
     "rust/Cargo.toml": "94a27eaadadeb233c09fb3fb65980d26cbfdb13df8f69c4573e5244f904c8e99",
     "rust/cbus-cgate/Cargo.toml": "8c41eff6ed4981efdb5af9dc83244b88f856121e5bd5b3bea5f4ad90c8a5fb33",
@@ -34,7 +34,7 @@
     "rust/cbus-cgate/src/application_set_tests.rs": "d4b6778ec710fc5cc7a635222b484d50b7824250c98fb688b57798021e653cdc",
     "rust/cbus-cgate/src/auth.rs": "a31698651805d0551c5ff42d3ff1b7de9dcaef3ef7ebba65b6d3f86a1684d21e",
     "rust/cbus-cgate/src/capability_matrix.rs": "ed1878c124e3a9ffced580659664566da30f3d0977e00ec2d729afb54a89b3a7",
-    "rust/cbus-cgate/src/config/disposition.rs": "7814119f7ccf0880c674567447ecb868a7c714e544ddf43c4bebbdc079cb960a",
+    "rust/cbus-cgate/src/config/disposition.rs": "cefe3144ffd25c1eae4b0821e8861a13ec3097bed2a4c4f435fb5ee60dec95fb",
     "rust/cbus-cgate/src/config.rs": "f3eb1013d1e95497d2e9607423072033fb40e28ecc0201f4143a72cc56c224a7",
     "rust/cbus-cgate/src/convertunit.rs": "c0a443fb68789655a0a5666d755f7ae2bbcdda294f77bc85cdb2c3c2dab653fa",
     "rust/cbus-cgate/src/dlt_profiles.json": "a301c9142b10a3f657b6cd35327e1b72d05d9547e654e08f5cbb1304a760ffb5",
@@ -77,10 +77,10 @@
     "rust/cbus-cgate/src/service/tests/repository_capacity.rs": "13e901cf7a5e4b6b13b9bf68a65cc3d824eec5b9ee789a2c903b4f1ff3a3059f",
     "rust/cbus-cgate/src/service/tests/repository_uncertainty.rs": "0b55c95a8421d4324ec0651dcdfc7e71477a4f085c8af0d8b714f1670d3ff120",
     "rust/cbus-cgate/src/service/tests/secondary_authorization.rs": "7182d1fb4ca22d01657e8557344b727a29eced49bf1a1760bdc143c267b79fbd",
-    "rust/cbus-cgate/src/service/tests.rs": "e6e3b76d0394dc33e3748b647354154c8df9cb81faca85320343ad13d594b280",
+    "rust/cbus-cgate/src/service/tests.rs": "4d32ab117ceb4394356bef4840121c3b584fb67aae721dc6002d02003b049213",
     "rust/cbus-cgate/src/service/transform.rs": "657e3e18804d6432fc02a225c1176ea0792aa47e47c978eb4b600e64f2440145",
     "rust/cbus-cgate/src/service/unravel_plan.rs": "963c84d8a1a310c74899a230b119aae344916725ac7c4fd70c4edefaf093ea6a",
-    "rust/cbus-cgate/src/service.rs": "834d43501c89efb623e4fe22b1027dedb85fdd18b9f5472630f2572d9fdc00d2",
+    "rust/cbus-cgate/src/service.rs": "d5845bda7dbbbf9e43263a239f7d0014bef2ab9e9807353ab3d4ffa799e9a7e4",
     "rust/cbus-cgate/src/show.rs": "9e9b0aa36c826acd780f3c5f4f23c3b4c02ac097f76f22dc5daddcb074afdb0c",
     "rust/cbus-cgate/src/tag_network.rs": "4e49785d77b98d7b5335109ebd6a8cd22cfdf7ff158d708a5b1a642eb82f046b",
     "rust/cbus-cgate/src/unitspec.rs": "cff5a484bd15d2fc3c94d5b14a0075f10c3eca76a25d39fdd60f27e17276a539",
@@ -233,8 +233,8 @@
     "b": "201 Service ready\r\n"
   },
   "peer_ports": {
-    "a": 59828,
-    "b": 59829
+    "a": 60858,
+    "b": 60859
   },
   "cases": [
     {
@@ -288,9 +288,9 @@
         "[502] 300 sessionID=<session:b> origin=/127.0.0.1:<port:b> from=<timestamp:b>\r\n"
       ],
       "rust_wire_reply": [
-        "[502] 300-sessionID=cmd1 origin=internal from=20261218-074656 tag=Console\r\n",
-        "[502] 300-sessionID=cmd3 origin=/127.0.0.1:59828 from=20261218-074656\r\n",
-        "[502] 300 sessionID=cmd5 origin=/127.0.0.1:59829 from=20261218-074656\r\n"
+        "[502] 300-sessionID=cmd1 origin=internal from=20261218-080029 tag=Console\r\n",
+        "[502] 300-sessionID=cmd3 origin=/127.0.0.1:60858 from=20261218-080029\r\n",
+        "[502] 300 sessionID=cmd5 origin=/127.0.0.1:60859 from=20261218-080029\r\n"
       ],
       "result": "passed"
     },
@@ -345,9 +345,9 @@
         "[504] 300 sessionID=<session:b> origin=/127.0.0.1:<port:b> from=<timestamp:b> tag=native-b\r\n"
       ],
       "rust_wire_reply": [
-        "[504] 300-sessionID=cmd1 origin=internal from=20261218-074656 tag=Console\r\n",
-        "[504] 300-sessionID=cmd3 origin=/127.0.0.1:59828 from=20261218-074656 tag=native-a\r\n",
-        "[504] 300 sessionID=cmd5 origin=/127.0.0.1:59829 from=20261218-074656 tag=native-b\r\n"
+        "[504] 300-sessionID=cmd1 origin=internal from=20261218-080029 tag=Console\r\n",
+        "[504] 300-sessionID=cmd3 origin=/127.0.0.1:60858 from=20261218-080029 tag=native-a\r\n",
+        "[504] 300 sessionID=cmd5 origin=/127.0.0.1:60859 from=20261218-080029 tag=native-b\r\n"
       ],
       "result": "passed"
     },
@@ -368,9 +368,9 @@
         "[603] 300 sessionID=<session:b> origin=/127.0.0.1:<port:b> from=<timestamp:b> tag=native-b\r\n"
       ],
       "rust_wire_reply": [
-        "[603] 300-sessionID=cmd1 origin=internal from=20261218-074656 tag=Console\r\n",
-        "[603] 300-sessionID=cmd3 origin=/127.0.0.1:59828 from=20261218-074656 tag=native-a\r\n",
-        "[603] 300 sessionID=cmd5 origin=/127.0.0.1:59829 from=20261218-074656 tag=native-b\r\n"
+        "[603] 300-sessionID=cmd1 origin=internal from=20261218-080029 tag=Console\r\n",
+        "[603] 300-sessionID=cmd3 origin=/127.0.0.1:60858 from=20261218-080029 tag=native-a\r\n",
+        "[603] 300 sessionID=cmd5 origin=/127.0.0.1:60859 from=20261218-080029 tag=native-b\r\n"
       ],
       "result": "passed"
     },
@@ -408,9 +408,9 @@
         "[604] 300 sessionID=<session:b> origin=/127.0.0.1:<port:b> from=<timestamp:b> tag=native-b\r\n"
       ],
       "rust_wire_reply": [
-        "[604] 300-sessionID=cmd1 origin=internal from=20261218-074656 tag=Console\r\n",
-        "[604] 300-sessionID=cmd3 origin=/127.0.0.1:59828 from=20261218-074656 tag=native-a\r\n",
-        "[604] 300 sessionID=cmd5 origin=/127.0.0.1:59829 from=20261218-074656 tag=native-b\r\n"
+        "[604] 300-sessionID=cmd1 origin=internal from=20261218-080029 tag=Console\r\n",
+        "[604] 300-sessionID=cmd3 origin=/127.0.0.1:60858 from=20261218-080029 tag=native-a\r\n",
+        "[604] 300 sessionID=cmd5 origin=/127.0.0.1:60859 from=20261218-080029 tag=native-b\r\n"
       ],
       "result": "passed"
     },
