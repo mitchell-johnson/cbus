@@ -61,7 +61,7 @@ class CoverageRequireCompleteTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         progress = json.loads(proc.stdout)["progress"]
         physical = progress["physical_acceptance"]
-        self.assertEqual(physical["blocked"], 264)
+        self.assertEqual(physical["blocked"], 266)
         self.assertEqual(physical["accepted"], 0)
         self.assertEqual(physical["not_applicable"], 3)
         self.assertEqual(
@@ -70,7 +70,7 @@ class CoverageRequireCompleteTests(unittest.TestCase):
         )
         self.assertEqual(physical["unavailable_fixtures"], progress["hardware_fixtures"]["total"])
         self.assertEqual(progress["hardware_fixtures"]["provisioned"], 0)
-        self.assertEqual(progress["blocked_obligations"], 264)
+        self.assertEqual(progress["blocked_obligations"], 266)
         for dimension, counts in progress["acceptance_by_dimension"].items():
             with self.subTest(dimension=dimension):
                 self.assertIn("blocked", counts)
@@ -146,7 +146,7 @@ class CoverageRequireCompleteTests(unittest.TestCase):
         )
         self.assertEqual(progress["work_items"]["closed"], [])
         self.assertEqual(progress["work_items"]["status"], {"P9.01": "receipt_unverified"})
-        self.assertEqual(progress["denominator"]["counts"]["obligations"], 487)
+        self.assertEqual(progress["denominator"]["counts"]["obligations"], 490)
         self.assertEqual(
             progress["denominator"]["version"], progress["denominator"]["history_versions"][-1]
         )
