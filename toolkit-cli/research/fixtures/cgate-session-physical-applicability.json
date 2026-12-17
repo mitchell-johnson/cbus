@@ -1,7 +1,7 @@
 {
   "format": "cbus-parity-test-report-v1",
   "result": "passed",
-  "source_revision": "a13fe1425209d9b9c3c42bec29e67d556f37187b",
+  "source_revision": "21eaac47c508e99fe3498fa2bc08a9a86114e86b",
   "command": "PYTHONPATH=src python3 research/cgate_session_physical_applicability.py --output research/fixtures/cgate-session-physical-applicability.json",
   "exit_code": 0,
   "source_inputs": {

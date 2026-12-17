@@ -82,9 +82,12 @@ pub fn conn_spec(opts: &Options) -> ConnSpec {
                 eprintln!("{e}");
                 std::process::exit(2);
             }),
-            reconnect: false,
-            reconnect_interval: Duration::from_secs(5),
-            max_reconnect: 0,
+            // Native C-Gate keeps serving clients and reopens its CNI/PCI
+            // link after a drop; use the same in-process reconnect loop as
+            // the ESP32 transports for `--tcp` too.
+            reconnect: true,
+            reconnect_interval: Duration::from_secs(opts.esp32_reconnect_interval.max(1)),
+            max_reconnect: opts.esp32_max_reconnect,
         }
     } else if let Some(wifi) = &opts.esp32_wifi {
         ConnSpec {
@@ -439,6 +442,21 @@ mod tests {
             cgate_tls_client_ca: None,
             cgate_auth_file: None,
         }
+    }
+
+    #[test]
+    fn tcp_connection_reconnects_with_configured_policy() {
+        let mut opts = tls_opts(None, None);
+        opts.esp32_reconnect_interval = 2;
+        opts.esp32_max_reconnect = 7;
+        let spec = conn_spec(&opts);
+        assert!(spec.reconnect);
+        assert_eq!(spec.reconnect_interval, Duration::from_secs(2));
+        assert_eq!(spec.max_reconnect, 7);
+        let default = conn_spec(&tls_opts(None, None));
+        assert!(default.reconnect);
+        assert_eq!(default.reconnect_interval, Duration::from_secs(5));
+        assert_eq!(default.max_reconnect, 0);
     }
 
     #[test]

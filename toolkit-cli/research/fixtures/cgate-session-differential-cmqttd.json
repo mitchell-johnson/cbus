@@ -17,7 +17,7 @@
   "vendor_jar_sha256": "3ec483945102b1355e06163e3ec964797629eb1c5aa50a525f859e5f14ced630",
   "rust_artifact": {
     "path": "/Volumes/external/cbus-toolkit-storage-20260915-v2/rust-target/debug/cmqttd",
-    "sha256": "9ca397e44ce9ec1b45925cad46abe7b4d397ab25a410cf4da1f78039bd894f8b",
+    "sha256": "988b453e505381ef8333ac56225f4b29a2db4247dca5d73745b16ef91d61419f",
     "provenance": "current-build"
   },
   "product": "cmqttd",
@@ -160,11 +160,11 @@
     "rust/cbus-transport/src/serial_address.rs": "7d667f4365208d28dfed708eed6efd38ca7fd9f66c63765c1d81f00cfad01cdf",
     "rust/cbus-transport/src/verify.rs": "6d9d1c53831e78eb899f86c10e832b0ae2151684602d908af3f4645cc306d502",
     "rust/cmqttd/Cargo.toml": "c37233e50068e5775275d36b1ca24f4e4dd66dfe719b8ebb016cb044f216ce0a",
-    "rust/cmqttd/src/cli.rs": "7f4d32032d96c18ed8dcb578bafbc3b8a7da8014a4a81da17c952f53a574b22b",
+    "rust/cmqttd/src/cli.rs": "5617bc6dfd0a93a7680e3b0250e045ac58e18f6aef8e1e7d2b007125fbfe5206",
     "rust/cmqttd/src/discover.rs": "d8767f2705557586c7bc9b574f108afd0dc116743f452a5286a0d1df283a1eec",
     "rust/cmqttd/src/gateway.rs": "0aebed3a040644166dcd7b1ffa30b910d49a0b1db92f23bb0f1e8f15466a1df0",
-    "rust/cmqttd/src/main.rs": "13c25717d930ca2463c93cd87cfa590f7632e24815e3bf0085dd58c0dea499d9",
-    "rust/cmqttd/src/setup.rs": "55671eeb468dde9d26467e6a50e22f8b00c0830aae3826d31d40654ac9f23f64",
+    "rust/cmqttd/src/main.rs": "7f5d13dee47df9f6c1aa736a2974e8a7f79724af21c0c029e3a54b408b8445fe",
+    "rust/cmqttd/src/setup.rs": "ee0ca40bab4545074db9d253aa616fe9f764459662bfd5ab334d1fcf6ae3517f",
     "rust/cmqttd/tests/system_cgate_config.rs": "8367e7992b1add53d2f97265f024989e01162aaea3496404858b6e1b32f8a275",
     "rust/cmqttd/tests/system_cgate_config_admission.rs": "9647d6999622ccee2220e5a8b93dafab42465aa132f6a69dac3048517797700b",
     "rust/cmqttd/tests/system_cgate_event_transport.rs": "f9f71e90f1683f2cc49aae7f1d2ad21163990b2dfb9d6cf95f0ca27f0b3508aa",
@@ -248,7 +248,7 @@
     "toolkit-cli/tests/test_cgate_session_differential.py": "3c54e086807909870c8bdff384b56483a604e014da803049e02eebc787868f9d",
     "toolkit-cli/tests/test_parity_register.py": "2c9ab8feb0fd8cb2b5c631e8e4335cb352589e1ee73e1b096800ab717ea5041b"
   },
-  "source_revision": "a13fe1425209d9b9c3c42bec29e67d556f37187b",
+  "source_revision": "21eaac47c508e99fe3498fa2bc08a9a86114e86b",
   "normalization": [
     "map queried cmdN IDs to connection a/b; require distinct IDs",
     "validate external IPv4 loopback peer ports and stable connection timestamps, then replace only their values",
@@ -319,14 +319,14 @@
         "300 sessionID=<b> origin=/127.0.0.1:<port-b> from=<time-b>"
       ],
       "rust_reply": [
-        "300-sessionID=cmd1 origin=internal from=20261217-094304 tag=Console",
-        "300-sessionID=cmd3 origin=/127.0.0.1:49744 from=20261217-094304",
-        "300 sessionID=cmd5 origin=/127.0.0.1:49745 from=20261217-094304"
+        "300-sessionID=cmd1 origin=internal from=20261218-065806 tag=Console",
+        "300-sessionID=cmd3 origin=/127.0.0.1:56307 from=20261218-065806",
+        "300 sessionID=cmd5 origin=/127.0.0.1:56308 from=20261218-065806"
       ],
       "rust_wire_reply": [
-        "[d02] 300-sessionID=cmd1 origin=internal from=20261217-094304 tag=Console\r\n",
-        "[d02] 300-sessionID=cmd3 origin=/127.0.0.1:49744 from=20261217-094304\r\n",
-        "[d02] 300 sessionID=cmd5 origin=/127.0.0.1:49745 from=20261217-094304\r\n"
+        "[d02] 300-sessionID=cmd1 origin=internal from=20261218-065806 tag=Console\r\n",
+        "[d02] 300-sessionID=cmd3 origin=/127.0.0.1:56307 from=20261218-065806\r\n",
+        "[d02] 300 sessionID=cmd5 origin=/127.0.0.1:56308 from=20261218-065806\r\n"
       ],
       "client_tag_echoed": true
     },
@@ -371,14 +371,14 @@
         "300 sessionID=<b> origin=/127.0.0.1:<port-b> from=<time-b>"
       ],
       "rust_reply": [
-        "300-sessionID=cmd1 origin=internal from=20261217-094304 tag=Console",
-        "300-sessionID=cmd3 origin=/127.0.0.1:49744 from=20261217-094304 tag=C-Bus Toolkit test",
-        "300 sessionID=cmd5 origin=/127.0.0.1:49745 from=20261217-094304"
+        "300-sessionID=cmd1 origin=internal from=20261218-065806 tag=Console",
+        "300-sessionID=cmd3 origin=/127.0.0.1:56307 from=20261218-065806 tag=C-Bus Toolkit test",
+        "300 sessionID=cmd5 origin=/127.0.0.1:56308 from=20261218-065806"
       ],
       "rust_wire_reply": [
-        "[d04] 300-sessionID=cmd1 origin=internal from=20261217-094304 tag=Console\r\n",
-        "[d04] 300-sessionID=cmd3 origin=/127.0.0.1:49744 from=20261217-094304 tag=C-Bus Toolkit test\r\n",
-        "[d04] 300 sessionID=cmd5 origin=/127.0.0.1:49745 from=20261217-094304\r\n"
+        "[d04] 300-sessionID=cmd1 origin=internal from=20261218-065806 tag=Console\r\n",
+        "[d04] 300-sessionID=cmd3 origin=/127.0.0.1:56307 from=20261218-065806 tag=C-Bus Toolkit test\r\n",
+        "[d04] 300 sessionID=cmd5 origin=/127.0.0.1:56308 from=20261218-065806\r\n"
       ],
       "client_tag_echoed": true
     },
@@ -467,14 +467,14 @@
         "300 sessionID=<b> origin=/127.0.0.1:<port-b> from=<time-b>"
       ],
       "rust_reply": [
-        "300-sessionID=cmd1 origin=internal from=20261217-094304 tag=Console",
-        "300-sessionID=cmd3 origin=/127.0.0.1:49744 from=20261217-094304 tag=C-Bus Toolkit test",
-        "300 sessionID=cmd5 origin=/127.0.0.1:49745 from=20261217-094304"
+        "300-sessionID=cmd1 origin=internal from=20261218-065806 tag=Console",
+        "300-sessionID=cmd3 origin=/127.0.0.1:56307 from=20261218-065806 tag=C-Bus Toolkit test",
+        "300 sessionID=cmd5 origin=/127.0.0.1:56308 from=20261218-065806"
       ],
       "rust_wire_reply": [
-        "[d08] 300-sessionID=cmd1 origin=internal from=20261217-094304 tag=Console\r\n",
-        "[d08] 300-sessionID=cmd3 origin=/127.0.0.1:49744 from=20261217-094304 tag=C-Bus Toolkit test\r\n",
-        "[d08] 300 sessionID=cmd5 origin=/127.0.0.1:49745 from=20261217-094304\r\n"
+        "[d08] 300-sessionID=cmd1 origin=internal from=20261218-065806 tag=Console\r\n",
+        "[d08] 300-sessionID=cmd3 origin=/127.0.0.1:56307 from=20261218-065806 tag=C-Bus Toolkit test\r\n",
+        "[d08] 300 sessionID=cmd5 origin=/127.0.0.1:56308 from=20261218-065806\r\n"
       ],
       "client_tag_echoed": true
     }
@@ -485,13 +485,13 @@
     "300-sessionID=cmd1 origin=internal from=20260925-211912 tag=Console"
   ],
   "rust_console_rows": [
-    "300-sessionID=cmd1 origin=internal from=20261217-094304 tag=Console",
-    "300-sessionID=cmd1 origin=internal from=20261217-094304 tag=Console",
-    "300-sessionID=cmd1 origin=internal from=20261217-094304 tag=Console"
+    "300-sessionID=cmd1 origin=internal from=20261218-065806 tag=Console",
+    "300-sessionID=cmd1 origin=internal from=20261218-065806 tag=Console",
+    "300-sessionID=cmd1 origin=internal from=20261218-065806 tag=Console"
   ],
   "peer_ports": {
-    "a": 49744,
-    "b": 49745
+    "a": 56307,
+    "b": 56308
   },
   "result": "passed",
   "errors": [],

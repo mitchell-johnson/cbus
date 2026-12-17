@@ -195,8 +195,8 @@ impl Connection {
 /// Native C-Gate's capture withheld the STORE acknowledgement itself. cmqttd
 /// deliberately retires its PCI generation after an unacknowledged
 /// programming STORE (an uncertain write is never replayed and late
-/// fragments cannot be attributed), which ends a plain `-t` daemon; that
-/// boundary is covered by the transport tests. Silencing the unit before its
+/// fragments cannot be attributed); plain `-t` now reconnects in process on
+/// that generation retirement, as covered by the transport tests. Silencing the unit before its
 /// next IDENTIFY keeps the same partial outcome (first save durable, second
 /// save failed, later work unexecuted) observable through RETRY.
 struct Unit {

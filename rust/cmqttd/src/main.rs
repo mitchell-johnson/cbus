@@ -107,7 +107,8 @@ fn spawn_gateway_worker(gw: Arc<Gateway>) -> mpsc::UnboundedSender<GatewayWork> 
 }
 
 /// Pump C-Bus events to the C-Gate service and the MQTT gateway; on
-/// connection loss, reconnect (discovery modes) or shut down (plain `-t`).
+/// connection loss, reconnect in process according to the configured policy
+/// while keeping the C-Gate listener and client sessions alive.
 async fn cbus_event_pump(
     gw: Arc<Gateway>,
     mqtt: AsyncClient,

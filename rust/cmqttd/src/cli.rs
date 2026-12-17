@@ -77,11 +77,11 @@ pub struct Options {
     #[arg(long, default_value_t = 9600)]
     pub esp32_baudrate: u32,
 
-    /// Seconds between reconnect attempts
+    /// Seconds between C-Bus reconnect attempts (TCP and ESP32)
     #[arg(long, default_value_t = 5)]
     pub esp32_reconnect_interval: u64,
 
-    /// Max reconnect attempts (0 = unlimited)
+    /// Max C-Bus reconnect attempts (0 = unlimited; TCP and ESP32)
     #[arg(long, default_value_t = 0)]
     pub esp32_max_reconnect: u32,
 

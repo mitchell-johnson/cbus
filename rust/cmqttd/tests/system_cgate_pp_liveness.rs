@@ -335,8 +335,9 @@ fn cgate_args(state: &Path, specs: &Path) -> Vec<String> {
     ]
 }
 
-/// cmqttd over a reconnecting ESP32-WiFi endpoint (plain `-t` exits on PCI
-/// loss by design), with the embedded C-Gate service enabled.
+/// cmqttd over a reconnecting ESP32-WiFi endpoint (the plain `-t` TCP path
+/// uses the same in-process reconnect policy), with the embedded C-Gate
+/// service enabled.
 async fn start_reconnecting(state: &Path, specs: &Path) -> System {
     start_reconnecting_project(state, specs, &project_file()).await
 }

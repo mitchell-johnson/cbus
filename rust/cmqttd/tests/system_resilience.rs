@@ -1,6 +1,6 @@
 //! Full-system fault-path tests: retransmission of unconfirmed frames,
 //! connection loss, signal-driven shutdown, TLS/CLI startup failures and
-//! reconnect behaviour in ESP32 mode.
+//! in-process reconnect behaviour for TCP and ESP32 modes.
 
 mod util;
 
@@ -198,8 +198,12 @@ async fn lost_confirmation_blocks_opposite_command_and_reports_uncertain() {
 // --------------------------------------------------------- connection loss
 
 #[tokio::test]
-async fn pci_disconnect_plain_tcp_exits() {
-    let mut sys = start_default().await;
+async fn pci_disconnect_plain_tcp_reconnects_and_reinitialises() {
+    let mut sys = start_with(Options {
+        extra: vec!["--esp32-reconnect-interval".into(), "1".into()],
+        ..Default::default()
+    })
+    .await;
     wait_started(&sys).await;
     require(STARTUP, "initial connected state", || {
         sys.broker
@@ -208,23 +212,64 @@ async fn pci_disconnect_plain_tcp_exits() {
             == Some(b"ON")
     })
     .await;
+    require(STARTUP, "initial configured sweep", || {
+        configured_sweep()
+            .iter()
+            .all(|payload| sys.pci.count_payload(payload) >= 1)
+    })
+    .await;
     sys.pci.kick();
-    let status = sys
-        .daemon
-        .wait_exit(Duration::from_secs(10))
-        .await
-        .expect("daemon must exit after losing the PCI in -t mode");
-    assert!(status.success(), "clean shutdown expected, got {status:?}");
+    require(Duration::from_secs(15), "in-process CNI reconnect", || {
+        sys.pci.connections() >= 2
+    })
+    .await;
+    require(Duration::from_secs(15), "fresh PCI init", || {
+        sys.pci.reset_count() >= 6 && sys.pci.smart_connect_count() >= 2
+    })
+    .await;
     require(
-        Duration::from_secs(2),
-        "retained disconnected state",
+        Duration::from_secs(15),
+        "forced post-reconnect status sweep",
         || {
-            sys.broker
-                .retained("homeassistant/binary_sensor/cbus_cmqttd/state")
-                .as_deref()
-                == Some(b"OFF")
+            configured_sweep()
+                .iter()
+                .all(|payload| sys.pci.count_payload(payload) >= 2)
         },
     )
+    .await;
+    require(
+        Duration::from_secs(15),
+        "disconnect and reconnect state",
+        || {
+            let states = sys
+                .broker
+                .find_publishes("homeassistant/binary_sensor/cbus_cmqttd/state")
+                .into_iter()
+                .map(|publish| publish.payload)
+                .collect::<Vec<_>>();
+            states
+                .windows(3)
+                .any(|window| window == [b"ON".to_vec(), b"OFF".to_vec(), b"ON".to_vec()])
+        },
+    )
+    .await;
+    assert!(
+        sys.daemon.is_running(),
+        "plain --tcp mode must reconnect in process instead of exiting"
+    );
+    assert!(sys
+        .daemon
+        .stderr()
+        .contains("C-Bus connection lost; reconnecting..."));
+    assert!(sys
+        .daemon
+        .stderr()
+        .contains("reconnected; MQTT bridge re-bound"));
+    let commands_before = sys.pci.count_payload(CMD_FRAME);
+    sys.broker.inject(CMD_TOPIC, CMD_PAYLOAD);
+    require(COMMAND_DRAIN, "command after in-process reconnect", || {
+        sys.pci.count_payload(CMD_FRAME) == commands_before + 1
+    })
     .await;
 }
 
@@ -867,14 +912,75 @@ async fn broker_restart_republishes_observed_light_state() {
     assert!(sys.broker.errors().is_empty(), "{:?}", sys.broker.errors());
 }
 
-/// Plain `-t` CNI mode has no in-process reconnect: on TCP loss cmqttd
-/// retains bridge state OFF and exits 0 so the container supervisor
-/// (`restart: always`) starts a fresh process. This asserts that policy and
-/// that the restarted process fully recovers against the same broker.
+/// Plain `-t` CNI mode reconnects in process: a TCP drop leaves the daemon
+/// and C-Gate listener up, retires in-flight transport state through the
+/// existing PCI generation guards, reinitialises a fresh PCI session, and
+/// keeps both command and event subscribers on their original connections.
 #[tokio::test]
-async fn cni_tcp_drop_exits_and_supervisor_restart_recovers() {
-    let mut sys = start_default().await;
+async fn cni_tcp_drop_reconnects_and_keeps_cgate_sessions() {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    use tokio::net::TcpStream;
+
+    async fn connect(sys: &System) -> BufReader<TcpStream> {
+        let address = sys
+            .daemon
+            .stderr()
+            .lines()
+            .find_map(|line| line.split_once("C-Gate service listening on "))
+            .map(|(_, address)| address.trim().to_string())
+            .unwrap();
+        let stream = TcpStream::connect(address).await.unwrap();
+        let mut reader = BufReader::new(stream);
+        let mut greeting = String::new();
+        reader.read_line(&mut greeting).await.unwrap();
+        assert!(greeting.starts_with("201 "), "{greeting:?}");
+        reader
+    }
+
+    async fn command(reader: &mut BufReader<TcpStream>, tag: &str, text: &str) -> Vec<String> {
+        reader
+            .get_mut()
+            .write_all(format!("[{tag}] {text}\r\n").as_bytes())
+            .await
+            .unwrap();
+        let prefix = format!("[{tag}] ");
+        let mut reply = Vec::new();
+        loop {
+            let mut line = String::new();
+            tokio::time::timeout(STARTUP, read_cgate_nontrace_into(reader, &mut line))
+                .await
+                .unwrap_or_else(|_| panic!("command timed out: {text}"))
+                .unwrap();
+            let line = line.trim_end_matches(['\r', '\n']);
+            let payload = line
+                .strip_prefix(&prefix)
+                .unwrap_or_else(|| panic!("unexpected line for {text:?}: {line:?}"));
+            let complete = payload.as_bytes().get(3) == Some(&b' ');
+            reply.push(payload.to_string());
+            if complete {
+                return reply;
+            }
+        }
+    }
+
+    let state = cbus_test_support::proc::temp_path("cni-reconnect-cgate.json");
+    let mut sys = start_with(Options {
+        extra: vec![
+            "--esp32-reconnect-interval".into(),
+            "1".into(),
+            "--cgate-bind".into(),
+            "127.0.0.1:0".into(),
+            "--cgate-state".into(),
+            state.to_string_lossy().into_owned(),
+        ],
+        ..Default::default()
+    })
+    .await;
     wait_started(&sys).await;
+    require(STARTUP, "C-Gate listener", || {
+        sys.daemon.stderr().contains("C-Gate service listening on ")
+    })
+    .await;
     require(STARTUP, "initial sweep and bridge state", || {
         retained_is(&sys, BRIDGE_STATE, b"ON")
             && configured_sweep()
@@ -884,68 +990,87 @@ async fn cni_tcp_drop_exits_and_supervisor_restart_recovers() {
     .await;
     let discovery_before = sys.broker.retained(GROUP1_CONFIG).expect("discovery");
 
-    sys.pci.kick();
-    let status = sys
-        .daemon
-        .wait_exit(Duration::from_secs(10))
-        .await
-        .expect("plain TCP mode exits on CNI loss");
-    assert!(status.success(), "clean exit expected, got {status:?}");
-    require(Duration::from_secs(2), "retained bridge OFF", || {
-        retained_is(&sys, BRIDGE_STATE, b"OFF")
-    })
-    .await;
-    // The retained light config survives the process exit on the broker.
+    let mut command_session = connect(&sys).await;
+    let mut event_session = connect(&sys).await;
     assert_eq!(
-        sys.broker.retained(GROUP1_CONFIG),
-        Some(discovery_before.clone())
+        command(&mut event_session, "7", "EVENT e3s0c0").await,
+        ["200 OK."]
+    );
+    let before = command(&mut command_session, "6", "PROJECT LIST").await;
+    assert!(
+        before.iter().any(|row| row.contains("project=HARNESS")),
+        "{before:?}"
     );
 
-    // The supervisor restart: a fresh process with identical arguments.
-    let broker_port = sys.broker.port().to_string();
-    let pci_addr = format!("127.0.0.1:{}", sys.pci.port());
-    let project = project_file();
-    sys.daemon = cbus_test_support::proc::Daemon::spawn(
-        BIN,
-        &[
-            "-b",
-            "127.0.0.1",
-            "-p",
-            &broker_port,
-            "--broker-disable-tls",
-            "-t",
-            &pci_addr,
-            "-T",
-            "0",
-            "-v",
-            "DEBUG",
-            "-P",
-            &project,
-        ],
-    );
-    require(STARTUP, "CNI reconnect", || sys.pci.connections() >= 2).await;
-    require(STARTUP, "re-init smart connect", || {
-        sys.pci.smart_connect_count() >= 2
+    sys.pci.kick();
+    require(Duration::from_secs(15), "in-process CNI reconnect", || {
+        sys.pci.connections() >= 2
     })
     .await;
-    require(STARTUP, "fresh configured sweep", || {
+    require(Duration::from_secs(15), "re-init", || {
+        sys.pci.reset_count() >= 6 && sys.pci.smart_connect_count() >= 2
+    })
+    .await;
+    require(Duration::from_secs(15), "fresh configured sweep", || {
         configured_sweep()
             .iter()
             .all(|payload| sys.pci.count_payload(payload) >= 2)
     })
     .await;
-    require(STARTUP, "retained bridge ON after restart", || {
-        retained_is(&sys, BRIDGE_STATE, b"ON")
-    })
+    require(
+        Duration::from_secs(15),
+        "disconnect and reconnect state",
+        || {
+            let states = sys
+                .broker
+                .find_publishes(BRIDGE_STATE)
+                .into_iter()
+                .map(|publish| publish.payload)
+                .collect::<Vec<_>>();
+            states
+                .windows(3)
+                .any(|window| window == [b"ON".to_vec(), b"OFF".to_vec(), b"ON".to_vec()])
+        },
+    )
     .await;
+    assert!(sys.daemon.is_running(), "plain TCP mode exited on CNI drop");
     assert_eq!(sys.broker.retained(GROUP1_CONFIG), Some(discovery_before));
+
+    // The same command and event sockets survive the reconnect.
+    let after = command(&mut command_session, "8", "PROJECT LIST").await;
+    assert!(
+        after.iter().any(|row| row.contains("project=HARNESS")),
+        "{after:?}"
+    );
+    assert_eq!(
+        command(
+            &mut command_session,
+            "9",
+            "BROADCAST_EVENT SP after-reconnect"
+        )
+        .await,
+        ["200 OK."]
+    );
+    let mut event = String::new();
+    tokio::time::timeout(
+        STARTUP,
+        read_cgate_nontrace_into(&mut event_session, &mut event),
+    )
+    .await
+    .expect("event after reconnect timed out")
+    .unwrap();
+    assert!(
+        event.starts_with("#e# ") && event.contains("broadcast_event SP after-reconnect"),
+        "{event:?}"
+    );
 
     let commands_before = sys.pci.count_payload(CMD_FRAME);
     sys.broker.inject(CMD_TOPIC, CMD_PAYLOAD);
-    require(COMMAND_DRAIN, "command after supervisor restart", || {
+    require(COMMAND_DRAIN, "command after in-process reconnect", || {
         sys.pci.count_payload(CMD_FRAME) == commands_before + 1
     })
     .await;
+    let _ = std::fs::remove_file(state);
 }
 
 /// Two independent MQTT subscribers (e.g. Home Assistant plus a logger)

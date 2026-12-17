@@ -201,10 +201,13 @@ A fresh LOAD cannot observe a C-Bus 3 NVM commit. When the journal does not
 record a confirmed commit, `nvm_commit_uncertain=true` is reported.
 `power_cycle_persistence_verified` stays false.
 
-A plain `--tcp` cmqttd exits when its PCI stream is lost. Recovery therefore
-normally runs against a restarted daemon. Its `pci_generation` counter
-restarts, so recover reports the fresh generation but does not compare it
-with the journaled one.
+On a plain `--tcp` CNI drop, cmqttd reconnects in process and advances its
+`pci_generation` counter through the existing generation guards instead of
+exiting. Recovery therefore reports both the journaled and fresh generation,
+requires that generation to remain stable while the fresh session is read,
+and leaves the journal unresolved if it changes during observation. A
+restarted daemon still reports its fresh counter without comparing it to the
+journaled one.
 
 ## Native method and protection contract
 

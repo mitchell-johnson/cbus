@@ -966,16 +966,25 @@ async fn bridged_pingu_keeps_mqtt_live_and_plain_tcp_fault_is_clean() {
     assert_eq!(sys.pci.connections(), 1);
 
     sys.pci.kick();
-    let status = sys
-        .daemon
-        .wait_exit(STARTUP)
-        .await
-        .expect("plain TCP cmqttd must terminate after losing its one PCI");
+    require(STARTUP, "in-process CNI reconnect", || {
+        sys.pci.connections() >= 2
+    })
+    .await;
+    require(STARTUP, "fresh PCI init", || {
+        sys.pci.smart_connect_count() >= 2
+    })
+    .await;
     assert!(
-        status.success(),
-        "clean transport-loss shutdown: {status:?}"
+        sys.daemon.is_running(),
+        "plain TCP mode exited after losing its one PCI"
     );
-    assert_eq!(sys.pci.connections(), 1);
+    let after = command(&mut reader, &mut writer, "PROJECT LIST").await;
+    assert!(after.contains("project=TOPO"), "{after:?}");
+    let capabilities = command(&mut reader, &mut writer, "CMQTT CAPABILITIES").await;
+    assert!(
+        capabilities.contains("\"pci_generation\":1"),
+        "{capabilities:?}"
+    );
 
     drop(sys);
     std::fs::remove_file(project).unwrap();
