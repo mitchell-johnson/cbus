@@ -23909,3 +23909,63 @@ async fn report_new_objects_and_state_interval_events_follow_startup_settings() 
     drop(service);
     std::fs::remove_file(path).unwrap();
 }
+
+#[tokio::test]
+async fn config_enable_save_state_persists_and_restores_enable_levels() {
+    let path = state_path();
+    let (pci_client, _remote) = pci();
+    let first = Service::new(&fixture(), None, path.clone(), pci_client, None).unwrap();
+    let mut client = ClientState::default();
+    assert_eq!(
+        first
+            .handle(
+                &mut client,
+                "[set] CONFIG OBSET //HARNESS/254 enable.save-state yes"
+            )
+            .await
+            .status,
+        200
+    );
+    first
+        .observe(&CBusEvent::EnableSet {
+            source: Some(4),
+            variable: 5,
+            value: 66,
+        })
+        .await;
+    let observed = first
+        .handle(&mut client, "[get] GET //HARNESS/254/203/5 Level")
+        .await;
+    assert_eq!(observed.status, 300, "{observed:?}");
+    assert!(observed.final_text.ends_with("Level=66"), "{observed:?}");
+    drop(first);
+
+    let (pci_client, _remote) = pci();
+    let second = Service::new(&fixture(), None, path.clone(), pci_client, None).unwrap();
+    let mut client = ClientState::default();
+    let restored = second
+        .handle(&mut client, "[get] GET //HARNESS/254/203/5 Level")
+        .await;
+    assert_eq!(restored.status, 300, "{restored:?}");
+    assert!(restored.final_text.ends_with("Level=66"), "{restored:?}");
+    let remove = second
+        .handle(&mut client, "[remove] ENABLE REMOVE //HARNESS/254/203/5")
+        .await;
+    assert_eq!(remove.status, 200, "{remove:?}");
+    // REMOVE deletes only the saved-state record; live value remains.
+    let live = second
+        .handle(&mut client, "[get] GET //HARNESS/254/203/5 Level")
+        .await;
+    assert_eq!(live.status, 300, "{live:?}");
+    drop(second);
+
+    let (pci_client, _remote) = pci();
+    let third = Service::new(&fixture(), None, path.clone(), pci_client, None).unwrap();
+    let mut client = ClientState::default();
+    let gone = third
+        .handle(&mut client, "[get] GET //HARNESS/254/203/5 Level")
+        .await;
+    assert_eq!(gone.status, 401, "{gone:?}");
+    drop(third);
+    std::fs::remove_file(path).unwrap();
+}

@@ -66,7 +66,9 @@ pub(crate) struct ConfigDispositionEntry {
     pub(crate) note: &'static str,
 }
 
-use ConfigDisposition::{External, Live, NotApplicable, Restart, SecureDeviation, Unimplemented};
+use ConfigDisposition::{
+    CloseOpen, External, Live, NotApplicable, Restart, SecureDeviation, Unimplemented,
+};
 
 const fn row(
     name: &'static str,
@@ -147,7 +149,7 @@ pub(crate) const CONFIG_DISPOSITIONS: &[ConfigDispositionEntry] = &[
     row("dali.catalogue.dir.user", Unimplemented, "gk.java:78-79", "DALI CATALOG serves durable cmqttd-json entries; catalogue directories are not loaded."),
     row("default-tag-db", NotApplicable, "pl.java:87 (catalogue only; deprecated)", NO_READER),
     row("enable-xml-to-sql-background-job", NotApplicable, "CGateManager.java:517", "Native XML-to-SQLite migration job; cmqttd's repository is cmqttd-json."),
-    row("enable.save-state", Unimplemented, "CBusEnableControlApplication.java:420", "Enable Control state is not saved to or restored from disk."),
+    effect("enable.save-state", CloseOpen, "CBusEnableControlApplication.java:420", "service.rs restore_enable_state/persist_enable_state; Service::new/net_lifecycle restore", &["cbus-cgate/src/service/tests.rs::config_enable_save_state_persists_and_restores_enable_levels"], "Saved Enable Control values persist in cmqttd-json and restore on network open."),
     row("event-file.asynchronous", External, "SysEvent.java:288,405", EVENT_FILE),
     row("event-file.buffer-size", External, "BC.java:73; CGateManager.java:417", EVENT_FILE),
     row("event-file.event-level", External, "SysEvent.java:293,410", EVENT_FILE),
@@ -376,7 +378,7 @@ mod tests {
                 assert_eq!(entry.disposition, NotApplicable, "{}", entry.name);
             }
             match entry.disposition {
-                Live | Restart => {
+                Live | Restart | CloseOpen => {
                     assert!(!entry.cmqttd.is_empty(), "{} cmqttd location", entry.name);
                     assert!(!entry.tests.is_empty(), "{} effect test", entry.name);
                 }
@@ -393,7 +395,7 @@ mod tests {
     fn config_disposition_effect_claims_are_backed_by_code_and_existing_tests() {
         for entry in CONFIG_DISPOSITIONS
             .iter()
-            .filter(|entry| matches!(entry.disposition, Live | Restart))
+            .filter(|entry| matches!(entry.disposition, Live | Restart | CloseOpen))
         {
             assert!(
                 SERVICE_SOURCE.contains(&format!("config_parameter(\"{}\")", entry.name)),

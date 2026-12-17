@@ -115,6 +115,7 @@ const SERVICE_EVENT_CAPACITY: usize = 512;
 const MAX_DOCUMENT: usize = 16 * 1024 * 1024;
 const MAX_LABEL_OBSERVATIONS: usize = 4096;
 const CONFIG_KEY_PREFIX: &str = "@cmqttd/config/";
+const ENABLE_STATE_PREFIX: &str = "@cmqttd/enable-state/v1/";
 
 const ACCESS_HELP: &[&str] = &[
     "Help: ACCESS commands:",
@@ -1245,6 +1246,99 @@ fn config_object_value(
     }
 }
 
+fn enable_state_key(project: &str, network: u8, variable: u8) -> String {
+    format!(
+        "{ENABLE_STATE_PREFIX}{}/{network}/{variable}",
+        hex::encode(project.as_bytes())
+    )
+}
+
+fn enable_save_state_enabled(model: &Server, project: &str, network: u8) -> bool {
+    config_parameter("enable.save-state")
+        .and_then(|parameter| {
+            config_object_value(
+                model,
+                &ConfigObject::Network {
+                    project: project.to_string(),
+                    network,
+                },
+                parameter,
+            )
+            .ok()
+        })
+        .is_some_and(|value| value.eq_ignore_ascii_case("yes"))
+}
+
+fn persist_enable_state(
+    model: &mut Server,
+    project: &str,
+    network: u8,
+    variable: u8,
+    value: u8,
+) -> bool {
+    if !enable_save_state_enabled(model, project, network) {
+        return false;
+    }
+    let key = enable_state_key(project, network, variable);
+    let new_value = value.to_string();
+    if model.config_values.get(&key) == Some(&new_value) {
+        return false;
+    }
+    model.config_values.insert(key, new_value);
+    true
+}
+
+fn remove_enable_state(model: &mut Server, project: &str, network: u8, variable: u8) -> bool {
+    model
+        .config_values
+        .remove(&enable_state_key(project, network, variable))
+        .is_some()
+}
+
+fn restore_enable_state(model: &mut Server, project: &str, network: u8) {
+    if !enable_save_state_enabled(model, project, network) {
+        return;
+    }
+    let prefix = format!(
+        "{ENABLE_STATE_PREFIX}{}/{network}/",
+        hex::encode(project.as_bytes())
+    );
+    let entries = model
+        .config_values
+        .iter()
+        .filter_map(|(key, value)| {
+            let variable = key.strip_prefix(&prefix)?.parse::<u8>().ok()?;
+            let value = value.parse::<u8>().ok()?;
+            Some((variable, value))
+        })
+        .collect::<Vec<_>>();
+    if let Some(network) = model
+        .projects
+        .get_mut(project)
+        .and_then(|project| project.networks.get_mut(&network))
+    {
+        for (variable, value) in entries {
+            network.levels.insert((203, variable), value);
+        }
+    }
+}
+
+fn restore_all_enable_states(model: &mut Server) {
+    let targets = model
+        .projects
+        .iter()
+        .flat_map(|(project, record)| {
+            record
+                .networks
+                .keys()
+                .map(move |network| (project.clone(), *network))
+        })
+        .collect::<Vec<_>>();
+    for (project, network) in targets {
+        restore_enable_state(model, &project, network);
+    }
+}
+
 fn config_legacy_value(
     model: &Server,
     current: Option<&str>,
@@ -2043,6 +2137,7 @@ impl Service {
             })?;
         selected.state = NetworkState::Open;
         open_reachable_networks(&mut model, &project, network);
+        restore_all_enable_states(&mut model);
         let command_show_responses = config_parameter("command.show-responses")
             .is_some_and(|parameter| config_global_value(&model, parameter) == "yes");
         let command_show_time = config_parameter("command.show-time")
@@ -2408,6 +2503,7 @@ impl Service {
         *self.pci.write().await = pci;
         let mut model = self.model.lock().await;
         open_reachable_networks(&mut model, &self.project, self.network);
+        restore_all_enable_states(&mut model);
     }
 
     /// Feed genuine bus observations to C-Gate clients as well as MQTT.
@@ -2448,6 +2544,7 @@ impl Service {
             model.application_state.clear();
             return;
         }
+        let enable_save = enable_save_state_enabled(&model, &self.project, self.network);
         let Some(net) = model
             .projects
             .get_mut(&self.project)
@@ -2459,6 +2556,7 @@ impl Service {
         let mut lighting_change = None;
         let mut identify_change = None;
         let mut application_update = None;
+        let mut enable_state_update = None;
         match event {
             CBusEvent::MeasurementData {
                 source,
@@ -2793,6 +2891,7 @@ impl Service {
                 value,
             } => {
                 net.levels.insert((203, *variable), *value);
+                enable_state_update = Some((*variable, *value));
                 self.send_application_event(
                     &format!("{}/203/{variable}", self.network_address()),
                     "enable",
@@ -2933,6 +3032,17 @@ impl Service {
         }
         if let Some((key, value)) = application_update {
             model.application_state.insert(key, value);
+        }
+        if let Some((variable, value)) = enable_state_update {
+            if enable_save {
+                let changed =
+                    persist_enable_state(&mut model, &self.project, self.network, variable, value);
+                if changed {
+                    if let Err(error) = Database::from_server(&model).save(&self.state_path) {
+                        tracing::error!("C-Gate enable state commit failed: {error}");
+                    }
+                }
+            }
         }
     }
 
@@ -11301,8 +11411,14 @@ impl Service {
             return err(tag, 400, "400 Enable Control application must be 203");
         }
         if words[1].eq_ignore_ascii_case("REMOVE") {
-            // C-Gate's REMOVE is a server-side saved-value request. cmqttd
-            // has no such file and preserves the live observed cache.
+            // C-Gate's REMOVE deletes only the optional saved-state record;
+            // the live observed cache remains untouched.
+            let mut model = self.model.lock().await;
+            if remove_enable_state(&mut model, &self.project, network, variable) {
+                if let Err(error) = Database::from_server(&model).save(&self.state_path) {
+                    tracing::error!("C-Gate enable state removal commit failed: {error}");
+                }
+            }
             return response;
         }
         let route = if network == self.network {
@@ -11338,16 +11454,20 @@ impl Service {
                 let Some(_commit_guard) = self.pci_commit_guard(pci_generation, &pci).await else {
                     return err(tag, 408, "408 Enable delivery invalidated by PCI reconnect");
                 };
-                if let Some(network) = self
-                    .model
-                    .lock()
-                    .await
+                let mut model = self.model.lock().await;
+                if let Some(network_state) = model
                     .projects
                     .get_mut(&self.project)
                     .and_then(|p| p.networks.get_mut(&network))
                 {
-                    network.levels.insert((203, variable), value);
+                    network_state.levels.insert((203, variable), value);
                 }
+                if persist_enable_state(&mut model, &self.project, network, variable, value) {
+                    if let Err(error) = Database::from_server(&model).save(&self.state_path) {
+                        tracing::error!("C-Gate enable state commit failed: {error}");
+                    }
+                }
+                drop(model);
                 let _ = self.events.send(format!(
                     "#e# enable {address} set value={value} sourceUnit=0"
                 ));

@@ -712,6 +712,11 @@ impl Service {
             }) {
                 open_reachable_networks(&mut model, &self.project, self.network);
             }
+            for (project, definition) in &targets {
+                if let Some(address) = definition.bound_network {
+                    restore_enable_state(&mut model, project, address);
+                }
+            }
         }
         drop(model);
 
@@ -1327,8 +1332,11 @@ impl Service {
                 network.levels.clear();
             }
         }
-        if starting && project == self.project {
-            open_reachable_networks(&mut model, &self.project, self.network);
+        if starting {
+            if project == self.project {
+                open_reachable_networks(&mut model, &self.project, self.network);
+            }
+            restore_all_enable_states(&mut model);
         }
         drop(model);
         for (address, oid) in state_changes {

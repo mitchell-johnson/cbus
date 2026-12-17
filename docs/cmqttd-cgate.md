@@ -1518,7 +1518,7 @@ that every cited effect test exists. Regenerate with
 | `dali.catalogue.dir.user` | unimplemented | gk.java:78-79 |  | DALI CATALOG serves durable cmqttd-json entries; catalogue directories are not loaded. |
 | `default-tag-db` | not_applicable | pl.java:87 (catalogue only; deprecated) |  | Catalogue registration only; the pinned native jar never reads it, so stored-only behavior matches native. |
 | `enable-xml-to-sql-background-job` | not_applicable | CGateManager.java:517 |  | Native XML-to-SQLite migration job; cmqttd's repository is cmqttd-json. |
-| `enable.save-state` | unimplemented | CBusEnableControlApplication.java:420 |  | Enable Control state is not saved to or restored from disk. |
+| `enable.save-state` | closeopen | CBusEnableControlApplication.java:420 | service.rs restore_enable_state/persist_enable_state; Service::new/net_lifecycle restore; cbus-cgate/src/service/tests.rs::config_enable_save_state_persists_and_restores_enable_levels | Saved Enable Control values persist in cmqttd-json and restore on network open. |
 | `event-file.asynchronous` | external | SysEvent.java:288,405 |  | Native host event-log file; cmqttd logs through tracing to stdout/stderr for the container runtime. |
 | `event-file.buffer-size` | external | BC.java:73; CGateManager.java:417 |  | Native host event-log file; cmqttd logs through tracing to stdout/stderr for the container runtime. |
 | `event-file.event-level` | external | SysEvent.java:293,410 |  | Native host event-log file; cmqttd logs through tracing to stdout/stderr for the container runtime. |
