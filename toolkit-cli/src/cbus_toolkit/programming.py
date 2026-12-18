@@ -136,13 +136,22 @@ class Programmer:
     def _run(self, command: str) -> Any:
         reply = self.client.command(command)
         rows = _rows(reply)
+        head = command.split()[:2]
         # Native PP LOAD can report range resets as continued 462 rows and
-        # still finish with 200 OK. Keep those advisories in the returned reply.
+        # still finish with 200 OK. Managed PPGet/PPQuickGet accept continued
+        # 462 advisory rows while finishing on 315 (issue #167). Keep those
+        # advisories in the returned reply, but never accept a terminal 462.
         load_succeeded = (
-            command.split()[:2] == ["PP", "LOAD"]
+            head == ["PP", "LOAD"]
             and bool(rows)
             and rows[-1][0] == 200
             and getattr(reply, "code", 200) == 200
+        )
+        get_succeeded = (
+            head in (["PP", "GET"], ["PP", "QUICKGET"])
+            and bool(rows)
+            and rows[-1][0] == 315
+            and getattr(reply, "code", rows[-1][0]) == 315
         )
         lines = getattr(reply, "lines", reply.splitlines() if isinstance(reply, str) else ())
         continued_462 = {
@@ -158,6 +167,9 @@ class Programmer:
                     r"'[^\r\n]*' as it is out of range '[^\r\n]*' to '[^\r\n]*'",
                     message,
                 )
+            )
+            and not (
+                get_succeeded and code == 462 and message in continued_462
             )
         ]
         if errors:

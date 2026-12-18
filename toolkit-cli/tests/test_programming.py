@@ -103,6 +103,30 @@ class ProgrammingTest(unittest.TestCase):
                 with self.assertRaises(ProgrammingCommandError):
                     self.programmer._run(command)
 
+    def test_pp_get_and_quickget_accept_continued_462_advisories(self):
+        warning = "462-Parameter 'Application' value '-1 0' was reset to default value '$38 $FF' as it is out of range '$00' to '$FF'"
+        reply = Reply((warning, "315-Name=TEST    ", "315 UnitName=Alice"), 315)
+        for command in ("PP GET CLI_TEST_SESSION *",
+                        "PP QUICKGET //CLI_TEST/254/p/20 UnitName"):
+            with self.subTest(command=command):
+                self.client.responses[command] = reply
+                self.assertIs(self.programmer._run(command), reply)
+
+    def test_pp_get_462_advisory_requires_continuation_and_315_finish(self):
+        warning = "462-Parameter 'Application' value '-1 0' was reset to default value '$38 $FF' as it is out of range '$00' to '$FF'"
+        for command, reply in (
+            ("PP GET S *", Reply((warning.replace("462-", "462 "), "315 UnitName=Alice"), 315)),
+            ("PP GET S *", Reply((warning, "200 OK."), 200)),
+            ("PP GET S *", Reply((warning,), 462)),
+            ("PP QUICKGET //CLI_TEST/254/p/20 UnitName",
+             Reply((warning.replace("462-", "462 "), "315 UnitName=Alice"), 315)),
+            ("PP GET S *", Reply((warning, "460-Bad parameter", "315 UnitName=Alice"), 315)),
+        ):
+            with self.subTest(command=command, reply=reply):
+                self.client.responses[command] = reply
+                with self.assertRaises(ProgrammingCommandError):
+                    self.programmer._run(command)
+
     def test_failed_start_unlocks_successfully_acquired_lock(self):
         self.client.failures["PP START CLI_TEST_SESSION CLI_TEST_LOCK"] = RuntimeError("start failed")
         with self.assertRaises(RuntimeError):
