@@ -84,6 +84,7 @@ class CGateClient:
             if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
                 raise ValueError("C-Gate limits must be positive integers")
         self.host, self.port, self.timeout = host, port, float(timeout)
+        self.cgate_timeout_explicit = False
         self.ssl_context = ssl_context
         self.max_line_bytes, self.max_response_bytes = max_line_bytes, max_response_bytes
         self.max_response_lines, self.max_events = max_response_lines, max_events

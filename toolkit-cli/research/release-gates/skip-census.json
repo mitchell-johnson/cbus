@@ -281,7 +281,7 @@
       "native": "all",
       "gated_tests": 2,
       "native_runnable_tests": 2,
-      "native_selected_tests": 30,
+      "native_selected_tests": 32,
       "sites": [
         {
           "scope": "tests/test_cgate.py::CGateTLSVerificationTests",
@@ -8141,7 +8141,7 @@
       "native": "all",
       "gated_tests": 4,
       "native_runnable_tests": 4,
-      "native_selected_tests": 12,
+      "native_selected_tests": 14,
       "sites": [
         {
           "scope": "tests/test_native.py::NativeOracleTests",
@@ -8581,7 +8581,7 @@
       "native": "all",
       "gated_tests": 2,
       "native_runnable_tests": 2,
-      "native_selected_tests": 11,
+      "native_selected_tests": 14,
       "sites": [
         {
           "scope": "tests/test_networks.py::NativeNetworksTests",
@@ -9178,7 +9178,7 @@
       "native": "all",
       "gated_tests": 2,
       "native_runnable_tests": 2,
-      "native_selected_tests": 34,
+      "native_selected_tests": 39,
       "sites": [
         {
           "scope": "tests/test_programming.py::NativeProgrammingTest",

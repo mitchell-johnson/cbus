@@ -3072,7 +3072,10 @@ def _cgate(args):
     connection_limits.update(export_connection_limits)
     with tweaker_lifecycle_guard, tweaker_connection_guard(args), barcode_connection_guard(args), connection_guard(args), CGateClient(args.host, args.port or (20123 if args.tls else 20023),
                      timeout=timeout, ssl_context=context, **connection_limits) as client:
-        client.cgate_timeout_explicit = bool(getattr(args, "cgate_timeout_explicit", False))
+        try:
+            client.cgate_timeout_explicit = bool(getattr(args, "cgate_timeout_explicit", False))
+        except AttributeError:
+            pass
         if args.action == "apiver":
             from .native_commands import apiver as native_apiver
             return native_apiver(client), 0
