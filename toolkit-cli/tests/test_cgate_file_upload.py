@@ -37,7 +37,8 @@ class FileUploadTests(unittest.TestCase):
 
     def test_refusal_unknown_completion_and_lost_reply_do_not_replay_upload(self):
         for reply in ([b'[2] 201 Unknown success\r\n'], [b'[2] 202 Queued\r\n'],
-                      [b'[2] 600 Confirmation required\r\n'], [b'[2] 408 Refused\r\n'], []):
+                      [b'[2] 200 Accepted\r\n'], [b'[2] 600 Confirmation required\r\n'],
+                      [b'[2] 408 Refused\r\n'], []):
             with self.subTest(reply=reply), tempfile.TemporaryDirectory() as directory:
                 source = Path(directory) / 'source.bin'; source.write_bytes(b'a')
                 with peer([[b'[1] 200 OK.\r\n'], [], [], reply]) as (endpoint, sent):

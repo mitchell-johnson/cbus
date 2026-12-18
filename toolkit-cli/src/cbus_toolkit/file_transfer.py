@@ -62,8 +62,9 @@ def upload(plan, client):
     if plan.project is not None:
         NativeProjects(client).operation('use', plan.project)
     response = client.command_document('FILE UPLOAD ' + plan.server_path, plan.document)
-    if response.code != 200:
-        raise RuntimeError('FILE upload did not complete: ' + response.final)
+    if (response.code != 200 or not isinstance(response.final, str)
+            or not response.final.startswith('200 OK')):
+        raise RuntimeError('FILE upload did not complete: ' + str(response.final))
     return dict(format='cbus-cgate-file-upload-v1', server_path=plan.server_path,
                 source_file=str(plan.source), bytes=len(plan.data), sha256=sha256(plan.data).hexdigest(),
                 upload_completed=True, response=response, project_save_requested=False,
