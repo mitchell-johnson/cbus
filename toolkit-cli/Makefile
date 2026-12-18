@@ -114,6 +114,7 @@ check-thermostat-zone-controls:
 		-q -p no:cacheprovider $(PYTEST_EXTRA)
 
 check-parity-register:
+	$(PY) research/map_command_classes.py --validate
 	$(PY) research/build_cgate_contract_inventory.py --check
 	$(PY) research/build_parity_register.py --check
 

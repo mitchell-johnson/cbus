@@ -15,7 +15,7 @@
     "path": "/Volumes/external/cbus-toolkit-storage-20260915-v2/rust-target/debug/cmqttd",
     "sha256": "92de03bfd2a0d53e1abc0b4ca94b4a04ba063d5c280351f595e4aa0d078ecd67"
   },
-  "source_revision": "e205dd0be92cf1bfbaaadd7039b4ff5081e2966c",
+  "source_revision": "3969477e4eaef9ceecaf5381325a38ed6260b707",
   "source_fingerprint": {
     ".github/workflows/ci.yml": "cd900a1beb029b5152460e0f2c8523722650e37cfe164f305e57bccc00385d82",
     "docs/cmqttd-cgate.md": "3ff4074924c5bb4156e72a0da857a57d509ee55e3dd7223c898c8af0e7e833e3",
@@ -239,7 +239,7 @@
     "rust/testdata/vectors/dali_proxy_line_capability.json": "09e28817e0b744a6ed9cc6281be47ce5ee544c7661dc067a0bcff15d675cd5f7",
     "rust/testdata/vectors/ordinary_level_value_safe_owned.json": "649c34882af9979f14749a933994d127a2cd3a1231df9fce4fe9b9255d4f0fd4",
     "rust/testdata/vectors/selected_serial_plan.jsonl": "7d707b8e72436f528190025c93c3f018a31527b45152f85aa84b9e16b41120c1",
-    "toolkit-cli/Makefile": "dcc864f909760e9f914b8bf51ae9b512224cee12b05ee2e6c8a56a222b714fa4",
+    "toolkit-cli/Makefile": "3c99a85ee616386e2297a1680c41770eccfdca4aaf332aac404bb45e19f49932",
     "toolkit-cli/research/cgate_dbsetxml_unit_differential.py": "568b496159d32db064a9614b56238c306a1202b2a396d335278912cd57cf5f09",
     "toolkit-cli/research/cgate_session_differential.py": "29fc1d9a5994c13522067c0b47d94fdadeb3b5f2b0e3ce0704f54102b4f986d4",
     "toolkit-cli/research/fixtures/dali-ext-proxy-original-vectors.json": "828bc12ec7bf628a48ffa412b8154211a4a1207a202fee0d8dd9809bae1c8715",

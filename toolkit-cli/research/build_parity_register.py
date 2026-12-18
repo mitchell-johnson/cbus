@@ -22,6 +22,8 @@ PACKAGE = ROOT / "src" / "cbus_toolkit"
 SURFACE_PATH = ROOT / "docs" / "toolkit-surface.json"
 EXECUTABLE_SURFACE_PATH = ROOT / "docs" / "toolkit-executable-surface.json"
 DIALOG_MAP_PATH = ROOT / "docs" / "toolkit-dialog-map.json"
+COMMAND_CLASS_MAP_PATH = ROOT / "docs" / "toolkit-command-class-map.json"
+WORKFLOW_ALLOCATION_RECIPE_PATH = ROOT / "research" / "workflow-allocation-recipe.json"
 CGATE_CONTRACT_PATH = PACKAGE / "cgate-contract-inventory.json"
 LEDGER_PATH = PACKAGE / "capabilities.json"
 MATRIX_PATH = REPOSITORY / "rust" / "cbus-cgate" / "src" / "capability_matrix.rs"
@@ -871,6 +873,8 @@ def build() -> tuple[dict, dict]:
     sys.path.insert(0, str(ROOT))
     from cbus_toolkit.device_dialogs import list_dialogs
     from research.map_dialog_candidates import load_committed as load_dialog_map
+    from research.map_command_classes import load_committed as load_command_map
+    from research.workflow_allocation import derived_obligations
     from cbus_toolkit.parity import (
         CGATE_SESSION_PILOT_IDS,
         WORK_ITEM_IDS,
@@ -894,7 +898,8 @@ def build() -> tuple[dict, dict]:
     # unresolved rows keep their fallback routing and are flagged below; only
     # resolved dialogs move their form resources off the census row.
     try:
-        dialog_rows = load_dialog_map(DIALOG_MAP_PATH)["dialogs"]
+        dialog_document = load_dialog_map(DIALOG_MAP_PATH)
+        dialog_rows = dialog_document["dialogs"]
     except ValueError as exc:
         raise ValueError(
             f"{exc}; run research/map_dialog_candidates.py --refresh (offline inputs) "
@@ -1224,12 +1229,27 @@ def build() -> tuple[dict, dict]:
             function["evidence_ids"].append(session_physical_evidence["id"])
         obligations.append(function)
 
+    command_class_map = load_command_map(COMMAND_CLASS_MAP_PATH)
+    allocation_recipe = load_json(WORKFLOW_ALLOCATION_RECIPE_PATH)
+    obligations.extend(
+        derived_obligations(
+            surface,
+            executable,
+            dialog_document,
+            command_class_map,
+            allocation_recipe,
+            ledger=ledger,
+        )
+    )
+
     criteria = workflow_criteria(surface, ledger_ids)
     minimum_by_workflow = {
         row["id"]: row["minimum_dimensions"] for row in criteria["workflows"]
     }
     for obligation in obligations:
-        workflow_id = criteria["ledger_workflows"][obligation["ledger_id"]]
+        workflow_id = obligation.get("workflow_id")
+        if workflow_id is None:
+            workflow_id = criteria["ledger_workflows"][obligation["ledger_id"]]
         obligation["workflow_id"] = workflow_id
         # A blocked dimension is required by definition; the workflow
         # minimum can only be widened, never waived, by one obligation.
@@ -1309,6 +1329,8 @@ def build() -> tuple[dict, dict]:
             ).hexdigest(),
             "toolkit_executable_surface": digest(EXECUTABLE_SURFACE_PATH),
             "toolkit_dialog_map": digest(DIALOG_MAP_PATH),
+            "toolkit_command_class_map": digest(COMMAND_CLASS_MAP_PATH),
+            "workflow_allocation_recipe": digest(WORKFLOW_ALLOCATION_RECIPE_PATH),
             "toolkit_executable_binary": executable["sources"]["executable"]["sha256"],
             "toolkit_map": executable["sources"]["map"]["sha256"],
             "feature_ledger": digest(LEDGER_PATH),

@@ -357,7 +357,7 @@ class ProgrammingPCI(PCISimulator):
 
     def __init__(self, route, layout, memory, *, drop_after_store=None, nvm_running=False,
                  fragment=None, overflow_on_first_recall=False, drop_on=None,
-                 journal_probe=None):
+                 journal_probe=None, stop_listener_on_drop=False):
         super().__init__(profile="captured", command_checksum=True)
         self.route = tuple(route)
         # layout: (method, first physical/logical address, end) per parameter
@@ -385,12 +385,62 @@ class ProgrammingPCI(PCISimulator):
         if drop_on is not None and drop_on[0] not in DROP_PHASES:
             raise ValueError(f"unknown drop phase {drop_on[0]!r}")
         self.drop_on = drop_on
+        self.stop_listener_on_drop = stop_listener_on_drop
         self.stored_addresses = {}
         self.pending_trigger = None
         # The attempt journal as it was on disk when the first STORE arrived.
         self.journal_probe = journal_probe
         self.journal_at_first_store = None
         self._peer_lock = threading.Lock()
+        self._listen_lock = threading.Lock()
+        self._active_server = None
+        self._active_thread = None
+
+    def _start_listening(self, host="127.0.0.1", port=0):
+        """Start a fresh scripted PCI listener; used after a deterministic drop."""
+        server = self._server(host, port)
+        server.block_on_close = False
+        thread = threading.Thread(
+            target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
+        thread.start()
+        with self._listen_lock:
+            if self._active_server is not None:
+                raise RuntimeError("scripted PCI listener is already running")
+            self._active_server = server
+            self._active_thread = thread
+        return server.server_address
+
+    def _stop_listening(self):
+        """Close the listener before closing a dropped stream.
+
+        The scripted peer models an unreachable PCI endpoint at an interrupted
+        save boundary.  Stopping the listener in the handler thread before
+        ``_DropConnection`` propagates means the daemon cannot immediately
+        reconnect and race the CLI's post-failure PCI-generation read.  A
+        replacement daemon starts the same listener again for recovery.
+        """
+        with self._listen_lock:
+            server, thread = self._active_server, self._active_thread
+            self._active_server = self._active_thread = None
+        if server is None:
+            return
+        server.stopping.set()
+        server.shutdown()
+        try:
+            server.socket.close()
+        except OSError:
+            pass
+        server.server_close()
+        if thread is not threading.current_thread():
+            thread.join(2)
+
+    @contextmanager
+    def running(self, host="127.0.0.1", port=0):
+        address = self._start_listening(host, port)
+        try:
+            yield address
+        finally:
+            self._stop_listening()
 
     def _connection(self, conn, connection, shutdown):
         try:
@@ -484,6 +534,8 @@ class ProgrammingPCI(PCISimulator):
     def _drop(self):
         self.dropped = True
         self.dropped_at = time.monotonic()
+        if self.stop_listener_on_drop:
+            self._stop_listening()
         raise _DropConnection()
 
     def _range_index(self, space, address):
@@ -830,8 +882,9 @@ def run_apply(tmp_path, route, params, edits, *, method=None, after=None, **peer
 
     ``after(run, restart)`` runs once that daemon has stopped, with the same
     peer.  ``restart()`` starts a replacement cmqttd on the same state file:
-    a plain ``--tcp`` daemon exits when its PCI stream is lost, so recovery
-    always observes the unit through a new process and PCI connection.
+    the scripted peer stops accepting connections at a dropped PCI stream so
+    recovery deterministically observes the unit through a new process and
+    fresh PCI connection after the daemon exits or is replaced.
     """
     specs = tmp_path / "unitspec"
     specs.mkdir()
@@ -842,6 +895,7 @@ def run_apply(tmp_path, route, params, edits, *, method=None, after=None, **peer
     journals = tmp_path / "journals"
     journals.mkdir()
     journal = journals / "attempt.json"
+    peer_options.setdefault("stop_listener_on_drop", True)
     peer = ProgrammingPCI(route, layout, memory, journal_probe=journal, **peer_options)
     selected = method or next(param.method for param in params if param.name in edits)
     with peer.running() as pci:
@@ -849,8 +903,13 @@ def run_apply(tmp_path, route, params, edits, *, method=None, after=None, **peer
             result = invoke(port, target, selected, list(edits.items()), journal=journal)
         run = Run(result, peer, target, journal)
         if after is not None:
-            after(run, lambda: running_daemon(tmp_path, pci, project, specs,
-                                              log_name="restarted-daemon.log"))
+            if peer.dropped:
+                with peer.running(host=pci[0], port=pci[1]):
+                    after(run, lambda: running_daemon(tmp_path, pci, project, specs,
+                                                      log_name="restarted-daemon.log"))
+            else:
+                after(run, lambda: running_daemon(tmp_path, pci, project, specs,
+                                                  log_name="restarted-daemon.log"))
     return run
 
 

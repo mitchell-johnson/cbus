@@ -92,6 +92,16 @@
       },
       "digest": "81592678ee7f8d73dd049f09dccc69326d0e3d274009e15a6f66d7c748a3d296",
       "reason": "Added the three recovered Toolkit command roots ID, SEND and START_BACKGROUND_JOB as primary capability-matrix contracts for issue #180, adding three scope items and three obligations (primary paths 431->434, scope items 22103->22106, obligations 487->490)."
+    },
+    {
+      "version": "provisional-2026-12-18.1",
+      "counts": {
+        "obligations": 1153,
+        "scope_items": 22106,
+        "workflows": 28
+      },
+      "digest": "b41112d199bd1fb4b684cbedab5914110cac5e3669c1b6fef08095d5fcdac06a",
+      "reason": "Added 663 workflow-derived obligations from the decompile-derived CIS_Tcgc* command-class/executable-dialog map and deterministic workflow-allocation recipe: 317 toolkit-dialog obligations and 346 toolkit-command obligations, covering all 26 Toolkit help workflows and the C-Gate command service; scope items and workflow count unchanged."
     }
   ]
 }

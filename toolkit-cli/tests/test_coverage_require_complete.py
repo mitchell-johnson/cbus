@@ -146,7 +146,7 @@ class CoverageRequireCompleteTests(unittest.TestCase):
         )
         self.assertEqual(progress["work_items"]["closed"], [])
         self.assertEqual(progress["work_items"]["status"], {"P9.01": "receipt_unverified"})
-        self.assertEqual(progress["denominator"]["counts"]["obligations"], 490)
+        self.assertEqual(progress["denominator"]["counts"]["obligations"], 1153)
         self.assertEqual(
             progress["denominator"]["version"], progress["denominator"]["history_versions"][-1]
         )
@@ -156,7 +156,7 @@ class CoverageRequireCompleteTests(unittest.TestCase):
             sum(row["obligations"] for row in workflows["by_id"].values()),
             progress["obligations"]["total"],
         )
-        self.assertTrue(workflows["without_obligations"])
+        self.assertEqual(workflows["without_obligations"], [])
         for workflow_id, row in workflows["by_id"].items():
             with self.subTest(workflow=workflow_id):
                 self.assertIsNone(row["accepted_percent"])

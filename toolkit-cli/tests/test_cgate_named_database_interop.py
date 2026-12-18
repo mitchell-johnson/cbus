@@ -106,11 +106,18 @@ def owned_backend(kind, binary, work, *, state_path=None, auth_file=None, extra_
                 if match:
                     endpoint = ("127.0.0.1", int(match[1]))
                     if kind == "cmqttd":
-                        event = re.search(r"C-Gate event service listening on 127\.0\.0\.1:(\d+)", logs)
-                        if event is None:
+                        service_patterns = (
+                            r"C-Gate event service listening on 127\.0\.0\.1:(\d+)",
+                            r"C-Gate load change service listening on 127\.0\.0\.1:(\d+)",
+                            r"C-Gate config change service listening on 127\.0\.0\.1:(\d+)",
+                        )
+                        services = [re.search(service_pattern, logs) for service_pattern in service_patterns]
+                        if any(service is None for service in services):
                             time.sleep(.02)
                             continue
-                        listeners = [endpoint, ("127.0.0.1", int(event[1]))]
+                        listeners = [endpoint] + [
+                            ("127.0.0.1", int(service[1])) for service in services
+                        ]
                     else:
                         listeners = [endpoint]
                     break

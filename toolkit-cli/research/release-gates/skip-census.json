@@ -50,9 +50,9 @@
     "unclassified": "condition the static interpreter cannot attribute"
   },
   "summary": {
-    "test_modules": 937,
+    "test_modules": 938,
     "modules_without_skip_sites": 595,
-    "modules_with_skip_sites": 342,
+    "modules_with_skip_sites": 343,
     "modules_by_category": {
       "cgate_test_host": 136,
       "external_cgate_project": 1,
@@ -62,7 +62,7 @@
       "native_cgate_local": 80,
       "native_opt_in": 2,
       "original_model_runtime": 4,
-      "original_toolkit": 118,
+      "original_toolkit": 119,
       "private_evidence_input": 4,
       "private_vendor_tree": 9,
       "runtime_capability": 6,
@@ -75,7 +75,7 @@
     "native_modules": {
       "all": 142,
       "partial": 20,
-      "none": 180
+      "none": 181
     },
     "native_runnable_tests": 261,
     "native_selected_required_tests": 261,
@@ -3417,6 +3417,41 @@
           ],
           "offline": "runs",
           "native": "runs"
+        }
+      ]
+    },
+    "tests/test_command_class_map.py": {
+      "categories": [
+        "original_toolkit"
+      ],
+      "native": "none",
+      "gated_tests": 1,
+      "native_runnable_tests": 0,
+      "native_selected_tests": 0,
+      "sites": [
+        {
+          "scope": "tests/test_command_class_map.py::CommandClassMapTests::test_regeneration_from_original_inputs_matches_committed_map",
+          "kind": "decorator.skipUnless",
+          "condition": "os.environ.get('CBUS_TOOLKIT_EXE')",
+          "reason": "Set CBUS_TOOLKIT_EXE to regenerate from the original executable and MAP",
+          "environment": [
+            "CBUS_TOOLKIT_EXE"
+          ],
+          "categories": [
+            "original_toolkit"
+          ],
+          "offline": "skips",
+          "native": "skips"
+        }
+      ],
+      "not_native": [
+        {
+          "requires": [
+            "original_toolkit"
+          ],
+          "tests": [
+            "CommandClassMapTests::test_regeneration_from_original_inputs_matches_committed_map"
+          ]
         }
       ]
     },

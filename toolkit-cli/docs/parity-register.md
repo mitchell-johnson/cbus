@@ -24,12 +24,12 @@ identity outcomes; they do not complete the broader command paths:
 | Macro-reference leaves | 179 |
 | Unindexed HTML files | 6 |
 | Public C-Gate command blocks | 209 |
-| Maintained C-Gate primary paths | 431 |
+| Maintained C-Gate primary paths | 434 |
 | cmqttd supplement paths | 11 |
 | Executable Delphi form resources | 412 |
 | Executable component/control instances | 10,102 |
 | Executable event bindings | 1,839 |
-| **Total provisional scope records** | **22,103** |
+| **Total provisional scope records** | **22,106** |
 
 The same help topic can contribute a navigation record, headings, anchors,
 dialog membership and a macro leaf. These records are source accounting, not
@@ -50,8 +50,9 @@ changes no provisional source count, and supplies no physical cache readback.
 
 - `src/cbus_toolkit/parity-obligations.json` contains the source inventory,
   provisional scope mappings and obligation records. It contains one
-  source-bound provisional obligation for each of the 442 C-Gate paths, the
-  42 historical umbrella obligations, and three scoped `SESSION_ID` functions.
+  source-bound provisional obligation for each of the 445 C-Gate paths, the
+  42 historical umbrella obligations, three scoped `SESSION_ID` functions and
+  663 workflow-derived dialog/command-class obligations.
 - `src/cbus_toolkit/parity-evidence.json` contains a scoped, source-bound
   `SESSION_ID` original-differential receipt and a separate physical
   applicability decision. Historical paths and test filenames remain outside
@@ -64,7 +65,7 @@ changes no provisional source count, and supplies no physical cache readback.
 - `research/closure-receipts.json` holds machine-readable roadmap closure
   receipts. The builder copies all three into the packaged register.
 - `src/cbus_toolkit/cgate-contract-inventory.json` contains one versioned,
-  digest-bound contract record for each of the 431 primary and 11 supplement
+  digest-bound contract record for each of the 434 primary and 11 supplement
   C-Gate paths.
 - `research/build_cgate_contract_inventory.py` derives that inventory from the
   Rust routing matrix, declarative application arities, endpoint authorization
@@ -73,9 +74,10 @@ changes no provisional source count, and supplies no physical cache readback.
   of deriving them from a command name.
 - `research/build_parity_register.py` regenerates the provisional register
   deterministically from the committed documentation/executable surface
-  censuses, feature ledger, Rust capability matrix, parity roadmap and
-  `research/functional-obligation-pilot.json`. The pilot manifest pins exact
-  public-help syntax, path-contract and owned native-session capture hashes.
+  censuses, feature ledger, Rust capability matrix, parity roadmap,
+  `research/functional-obligation-pilot.json`, command-class map and
+  workflow-allocation recipe. The pilot manifest pins exact public-help
+  syntax, path-contract and owned native-session capture hashes.
 - [The `SESSION_ID` differential](cgate-session-differential.md) retains a red
   pre-fix mock receipt and separate green mock and production cmqttd receipts.
   Each evidence record carries the report's recorded source closure as its
@@ -98,10 +100,29 @@ changes no provisional source count, and supplies no physical cache readback.
   The other 17 keep their triage routing and carry `dialog_map_unresolved`
   reason codes. This is scope routing, not acceptance; the map's control
   coverage table is identification, not control acceptance.
+- `docs/toolkit-command-class-map.json` (`research/map_command_classes.py`)
+  is the decompile-derived static mapping of all 131 `CIS_Tcgc*` command
+  classes to their direct caller classes, the 383 executable form/resource
+  dialog classes with MAP symbols, and their static class call/reference
+  paths. The pinned EXE, MAP, help census, dialog map and executable surface
+  are bound by SHA-256. Thirty command classes have only non-dialog agent
+  callers and an explicit `no_static_dialog_path` reason; none is assigned
+  an invented dialog. The file contains identifiers and hashes only.
+- `research/workflow-allocation-recipe.json` and
+  `research/workflow_allocation.py` deterministically allocate one derived
+  obligation per mapped executable form/workflow and command-class/workflow
+  pair. The recipe first uses help-topic family membership from the dialog
+  map and form help links, then reviewed class-name rules and reviewed
+  caller/command-class rules (allocation triage only). It covers all 26 help
+  workflows and C-Gate command service and explicitly excludes the
+  placeholder umbrella. The 663 derived obligations (317 toolkit-dialog and
+  346 toolkit-command) are provisional and pending in
+  `toolkit-differential-acceptance`; they add no acceptance claim.
 
 Run:
 
 ```sh
+PYTHONPATH=src python3 research/map_command_classes.py --validate
 PYTHONPATH=src python3 research/build_cgate_contract_inventory.py --check
 PYTHONPATH=src python3 research/build_parity_register.py --check
 cbus-toolkit coverage --evidence-root . --require-complete
@@ -181,13 +202,16 @@ Toolkit workflow families, or a ledger row without exactly one allocation.
 
 `coverage` reports each workflow's criteria and its obligation, defined,
 implemented, accepted and blocked counts. Its accepted percentage is `null`
-under the same rule as the overall percentage. Four cross-workflow rows
-(`toolkit-surface-census`, `toolkit-differential-acceptance`,
-`unit-hardware-acceptance` and `preferences-and-update-workflow`) are
-placeholder members. Seven families have no obligation yet: Application log,
-Barcode, Controllers, Relay and dimmer logic, Protocol reference, Timers and
-Wireless. The denominator is not ready while any workflow is empty or any
-obligation remains in the placeholder.
+under the same rule as the overall percentage. Every one of the 26 Toolkit
+help workflow families and the C-Gate command service now has at least one
+obligation, including the 663 deterministic dialog/command-class-derived
+obligations allocated by the recipe. Four cross-workflow historical ledger
+rows (`toolkit-surface-census`, `toolkit-differential-acceptance`,
+`unit-hardware-acceptance` and `preferences-and-update-workflow`) remain
+placeholder members in `workflow:unallocated-umbrella`. The denominator is
+not ready while any workflow is empty or any obligation remains in the
+placeholder; the census also remains incomplete while unresolved scope
+records and source domains remain.
 
 ## Denominator versioning
 
@@ -203,11 +227,11 @@ Versions must be unique.
 The earlier entries were reconstructed from the Git history of
 `parity-obligations.json`: 39 umbrella obligations (two versions), 481 after
 the C-Gate path expansion, 484 after the `SESSION_ID` pilot, 486 after the
-topology and project-documentation rows and 487 after the DALI row. The last
-two changes reused the label `provisional-2026-09-28.1`; their history entries
-version them retroactively as `provisional-2026-09-29.1` and `.2`. The
-current version, `provisional-2026-09-30.1`, adds workflow allocation without
-changing membership.
+topology and project-documentation rows and 487 after the DALI row. Later
+entries record the 490 obligations after the recovered Toolkit command roots
+and the current `provisional-2026-12-18.1` entry with 1,153 obligations: the
+490 source-bound obligations plus 663 workflow-allocated dialog and command
+class obligations. Scope items remain 22,106 and workflows 28.
 
 ## Evidence invalidation
 
@@ -456,23 +480,25 @@ evidence.
 
 ## Current result
 
-The current register, denominator version `provisional-2026-09-30.1`, has 28
-workflows, of which 21 have members. It has 42 provisional umbrella
-obligations, 442 provisional C-Gate path obligations and three defined
-`SESSION_ID` functions, with zero fully accepted obligations and three
-evidence records. One work item, P9.01, has a verified closure receipt. Two
-evidence records accept only
-the original-differential dimension of the three scoped functions: the
-nine-case payload comparison and the eleven-case exact numeric-tag wire
-comparison. The third marks their physical dimension not applicable to the
-owned loopback profile.
-The 487 records overlap and
-are not a deduplicated functional denominator. All 22,103 source records and
-15 source domains remain unresolved. Executable forms, controls and event
-bindings are now counted. C-Gate paths have a deterministic per-axis contract
-inventory and a one-to-one obligation mapping, while the unresolved subaxes
-above, functional deduplication,
-undocumented Toolkit branches and catalogue firmware profiles remain open.
+The current register, denominator version `provisional-2026-12-18.1`, has 28
+workflows, all of which have members. It has 42 provisional historical
+ledger obligations, 445 provisional C-Gate path obligations, three C-Gate
+functional pilot obligations and 663 provisional workflow-derived dialog and
+command-class obligations (1,153 total), with zero fully accepted obligations
+and three evidence records. One work item, P9.01, has a verified closure
+receipt. Two evidence records accept only the original-differential dimension
+of the three scoped functions: the nine-case payload comparison and the
+eleven-case exact numeric-tag wire comparison. The third marks their physical
+dimension not applicable to the owned loopback profile.
+The 1,153 records overlap and are not a deduplicated functional denominator.
+All 22,106 source records and 15 source domains remain unresolved, so
+`census_complete` remains false. Executable forms, controls and event
+bindings are now counted, and the decompile-derived command-class map and
+deterministic recipe give every workflow dialog/command-class obligations.
+C-Gate paths have a deterministic per-axis contract inventory and a
+one-to-one obligation mapping, while the unresolved subaxes above, functional
+deduplication, undocumented Toolkit branches and catalogue firmware profiles
+remain open.
 The legacy ledger still reports 18 implemented, 22 in
 progress and 2 pending rows, or 42.86% of category labels. That value is
 explicitly marked as not being a functionality estimate.

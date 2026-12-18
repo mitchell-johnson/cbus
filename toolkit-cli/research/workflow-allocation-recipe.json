@@ -1,0 +1,292 @@
+{
+  "schema_version": 1,
+  "target": "C-Bus Toolkit 1.18.0.2754 / C-Gate 3.4.0.2001",
+  "purpose": "Deterministic allocation of decompile-derived executable form and CIS_Tcgc* command-class obligations to Toolkit workflows. This is scope triage, not acceptance evidence.",
+  "basis": "Committed tools/code maps: docs/toolkit-command-class-map.json (pinned EXE/MAP decompile scan), docs/toolkit-surface.json (help workflow families), docs/toolkit-dialog-map.json (dialog form classes and form help links), and docs/toolkit-executable-surface.json (executable form roster). No obligation is accepted by this recipe.",
+  "derived_obligation": {
+    "ledger_id": "toolkit-differential-acceptance",
+    "work_item_ids": [
+      "P0.01",
+      "P0.04"
+    ],
+    "definition_status": "provisional",
+    "implementation_status": "pending",
+    "applicability_status": "unresolved"
+  },
+  "excluded_workflows": [
+    "workflow:unallocated-umbrella"
+  ],
+  "always_command_workflows": [
+    "workflow:cgate-command-service"
+  ],
+  "form_workflow_rules": [
+    {
+      "id": "form-application-log",
+      "workflow_id": "workflow:application_log",
+      "pattern": "ApplicationLog|^TfrmLog$",
+      "basis": "Application log executable views and log node."
+    },
+    {
+      "id": "form-barcode",
+      "workflow_id": "workflow:barcode",
+      "pattern": "^TfrmBarcode$",
+      "basis": "Toolkit barcode scanner dialog."
+    },
+    {
+      "id": "form-controllers",
+      "workflow_id": "workflow:controllers",
+      "pattern": "Controller|PCSHAC|CBusPCI",
+      "basis": "Controller-unit dialogs and controller integration forms."
+    },
+    {
+      "id": "form-output-logic",
+      "workflow_id": "workflow:output_logic",
+      "pattern": "Logic",
+      "basis": "Relay and dimmer logic-control editor forms."
+    },
+    {
+      "id": "form-timers",
+      "workflow_id": "workflow:timers",
+      "pattern": "Timer",
+      "basis": "Key-input timer programming forms."
+    },
+    {
+      "id": "form-wireless",
+      "workflow_id": "workflow:wireless",
+      "pattern": "Wireless",
+      "basis": "Wireless unit and gateway forms."
+    },
+    {
+      "id": "form-diagnostics",
+      "workflow_id": "workflow:diagnostics",
+      "pattern": "Diagnos|Error|Status|Calculator|Ping|CGateConfig|ChannelStatus|DeviceStatus|TerminalStatus|Voltage|Burden|Heartbeat",
+      "basis": "Network diagnostics, status and recovery views."
+    },
+    {
+      "id": "form-dynamic-labels",
+      "workflow_id": "workflow:dynamic_labels",
+      "pattern": "DLT|Label|Indicator|Icon|Font|Graphic",
+      "basis": "Dynamic-label and display editor forms."
+    },
+    {
+      "id": "form-firmware",
+      "workflow_id": "workflow:firmware",
+      "pattern": "Firmware|DFU|NCC|USB|Upgrade|Upgraded",
+      "basis": "Firmware update and NCC/DFU dialogs."
+    },
+    {
+      "id": "form-macros",
+      "workflow_id": "workflow:macros",
+      "pattern": "Macro|Micro|Preset|Trigger",
+      "basis": "Key macro and micro-function editor forms."
+    },
+    {
+      "id": "form-reports",
+      "workflow_id": "workflow:reports",
+      "pattern": "Report|Document|Print|ProjectDocumentor|CSVSelection",
+      "basis": "Project, database and topology report/document forms."
+    },
+    {
+      "id": "form-templates",
+      "workflow_id": "workflow:templates",
+      "pattern": "Template",
+      "basis": "Unit template editor forms."
+    },
+    {
+      "id": "form-thermostat",
+      "workflow_id": "workflow:thermostat_schedule",
+      "pattern": "Thermostat",
+      "basis": "Thermostat configuration and scheduling forms."
+    },
+    {
+      "id": "form-topology",
+      "workflow_id": "workflow:topology",
+      "pattern": "Topolog|TreeView|^Tfrm.*Node$|^Tfrm.*Nodes$",
+      "basis": "Project/topology tree navigation forms."
+    },
+    {
+      "id": "form-unit-types",
+      "workflow_id": "workflow:unit_types",
+      "pattern": "UnitType|Catalog",
+      "basis": "Unit-type reference and catalogue forms where present."
+    },
+    {
+      "id": "form-projects",
+      "workflow_id": "workflow:projects",
+      "pattern": "^Tfrm(OpenNetworks|BackupProjects|Project|ProjectTreeView|AddProject|RepairProject|NewProject)|Project",
+      "basis": "Project lifecycle, backup and repair dialogs."
+    },
+    {
+      "id": "form-networks",
+      "workflow_id": "workflow:networks",
+      "pattern": "^Tfrm(Network|AddNetwork|OpenNetworks|NetworkScan|ScanNetwork|PCI|CBusPCI|CBusBridge|SetupDefaultInterface|DiscoverProject)|Network",
+      "basis": "Network configuration and PCI/CNI interface dialogs."
+    },
+    {
+      "id": "form-applications",
+      "workflow_id": "workflow:applications",
+      "pattern": "^Tfrm(Application|Applications|Groups|Group|Level|Levels)|Application|Group",
+      "basis": "Application, group and level editor forms."
+    },
+    {
+      "id": "form-unit-database",
+      "workflow_id": "workflow:unit_database",
+      "pattern": "^Tfrm(Unit|Units|GetSerial|Serial|Database|SelectUnit)|UnitMagic",
+      "basis": "Database unit lifecycle and identity forms."
+    },
+    {
+      "id": "form-commissioning",
+      "workflow_id": "workflow:commissioning",
+      "pattern": "Unravel|Commission|Readdress|Scan",
+      "basis": "Physical unit commissioning, scan and addressing forms."
+    },
+    {
+      "id": "form-global-programming",
+      "workflow_id": "workflow:global_programming",
+      "pattern": "Global|UnitMagic|Programming",
+      "basis": "Global programming dialogs."
+    },
+    {
+      "id": "form-conversion",
+      "workflow_id": "workflow:conversion",
+      "pattern": "Convert|Conversion",
+      "basis": "Unit conversion dialogs."
+    },
+    {
+      "id": "form-cgl",
+      "workflow_id": "workflow:cgl",
+      "pattern": "CGL",
+      "basis": "CGL import and export dialogs."
+    },
+    {
+      "id": "form-scenes",
+      "workflow_id": "workflow:scenes",
+      "pattern": "Scene",
+      "basis": "Scene editor forms."
+    },
+    {
+      "id": "form-device-configuration",
+      "workflow_id": "workflow:device_configuration",
+      "pattern": "Dimmer|Relay|Key|Sensor|Thermostat|Input|Output|DALI|DMX|IOPE|SEN",
+      "basis": "Device configuration and operation forms."
+    }
+  ],
+  "caller_class_workflow_rules": [
+    {
+      "id": "caller-projects",
+      "workflow_id": "workflow:projects",
+      "pattern": "TProjectCGateAgent|TProjectNodeHelper|TCBusInstallationCGateAgent|TCommonCBus|TCGateCommand",
+      "basis": "Project, installation and repository agent classes."
+    },
+    {
+      "id": "caller-networks",
+      "workflow_id": "workflow:networks",
+      "pattern": "TCBusNetworkCGateAgent|TCBusNetworkGUIAgent|TCBusNetworkSynchroniser|TNetworkNodeHelper",
+      "basis": "Network and interface agent classes."
+    },
+    {
+      "id": "caller-commissioning",
+      "workflow_id": "workflow:commissioning",
+      "pattern": "TCBusNetworkSynchroniserCGateAgent|TCBusNetworkCGateAgent",
+      "basis": "Network sync and commissioning agents."
+    },
+    {
+      "id": "caller-applications",
+      "workflow_id": "workflow:applications",
+      "pattern": "TCBusGroupCGateAgent|TLevelCGateAgent",
+      "basis": "Group, level and application control agents."
+    },
+    {
+      "id": "caller-scenes",
+      "workflow_id": "workflow:scenes",
+      "pattern": "TLevelCGateAgent|TCBusGroupCGateAgent",
+      "basis": "Scene, trigger and level agents."
+    },
+    {
+      "id": "caller-macros",
+      "workflow_id": "workflow:macros",
+      "pattern": "TCBusGroupCGateAgent|TCGateDLTAgent",
+      "basis": "Macro/trigger and DLT key agents."
+    },
+    {
+      "id": "caller-dynamic-labels",
+      "workflow_id": "workflow:dynamic_labels",
+      "pattern": "TCGateDLTAgent|TGroupLanguageFlavourCGateAgent|TCBusDynamicLabelInputCGateAgent|TCGateGraphicObjectCGateFileAgent",
+      "basis": "Dynamic-label, language-flavour and label-image agents."
+    },
+    {
+      "id": "caller-thermostat",
+      "workflow_id": "workflow:thermostat_schedule",
+      "pattern": "TCBusThermostatCGateAgent",
+      "basis": "Thermostat scheduling agent."
+    },
+    {
+      "id": "caller-wireless",
+      "workflow_id": "workflow:wireless",
+      "pattern": "TcdWirelessUnitStatus|TCBusWireless",
+      "basis": "Wireless status, input and gateway agents."
+    },
+    {
+      "id": "caller-controllers",
+      "workflow_id": "workflow:controllers",
+      "pattern": "TCBusWirelessFanControllerCGateAgent|TCBusFanControllerCGateAgent|TPCSHACCGateAgent|TCBusPCICGateAgent",
+      "basis": "Controller/fan-controller integration agents."
+    },
+    {
+      "id": "caller-output-logic",
+      "workflow_id": "workflow:output_logic",
+      "pattern": "TCBusBytecraftDimmerUnit",
+      "basis": "Dimmer logic/RampGroup unit."
+    },
+    {
+      "id": "caller-diagnostics",
+      "workflow_id": "workflow:diagnostics",
+      "pattern": "TPC_GIMCGateAgent|TCGateCommunicator",
+      "basis": "Diagnostic/power-interface and C-Gate communicator agents."
+    },
+    {
+      "id": "caller-unit-types",
+      "workflow_id": "workflow:unit_types",
+      "pattern": "TUnitType",
+      "basis": "Unit-type catalogue reader."
+    },
+    {
+      "id": "caller-unit-database",
+      "workflow_id": "workflow:unit_database",
+      "pattern": "TCGateAgent$|TCGateAgent\\b|TCBusInstallationCGateAgent",
+      "basis": "Database and installation agents."
+    },
+    {
+      "id": "caller-device-configuration",
+      "workflow_id": "workflow:device_configuration",
+      "pattern": "TCBusUnitCGateAgent|TCBusDMXGatewayCGateAgent|TDIMARXCGateAgent|TDIMDD4CGateAgent|TDIMDD8CGateAgent|TDinRailOutputCGateAgent|TIOPECGateAgent|TPCSHACCGateAgent|TCBusEDLTCGateAgent|TCBusMultisensorCGateAgent|TCBusPC_WHAACCGateAgent|TCBusST7SensorCGateAgent|TCBusWirelessFanControllerCGateAgent|TCBusWirelessInputUnitCGateAgent|TCoreNeoProInputCGateAgent|TSENCT4CGateAgent|TCBusBytecraftDimmerUnit|TddCBusPC_WHAA|TCGateVersioning",
+      "basis": "Unit, sensor, dimmer/relay programming agents."
+    },
+    {
+      "id": "caller-reports",
+      "workflow_id": "workflow:reports",
+      "pattern": "TCGateFileAgent|TCGateGraphicObjectCGateFileAgent|TProjectNodeHelper",
+      "basis": "File and project-report agents."
+    }
+  ],
+  "command_class_workflow_rules": [
+    {
+      "id": "command-protocol-reference-messages",
+      "workflow_id": "workflow:protocol_reference",
+      "pattern": "^CIS_Tcgc(Event|Get|GetAsterisk|Set|TriggerEvent|On|Off|Ramp|EnableSet|ApplicationLabel)$",
+      "basis": "C-Bus application/message operation command wrappers used by the protocol reference."
+    },
+    {
+      "id": "command-unit-types-catalog",
+      "workflow_id": "workflow:unit_types",
+      "pattern": "^CIS_TcgcPPGetUnitSpecCatalog$",
+      "basis": "Unit specification catalogue command wrapper."
+    },
+    {
+      "id": "command-firmware-version",
+      "workflow_id": "workflow:firmware",
+      "pattern": "^CIS_TcgcGetDCPVersion$",
+      "basis": "DCP/firmware version command used by firmware identification and read-only diagnostics."
+    }
+  ]
+}
