@@ -3201,7 +3201,9 @@ def _cgate(args):
                                           vertical_offset=args.vertical_offset, **options)
             else:
                 response = labels.set_language(args.application, args.group, **options)
-            if response.status != 200:
+            if (response.status != 200
+                    or not isinstance(response.final, str)
+                    or not response.final.startswith("200 OK")):
                 raise RuntimeError("C-Gate did not accept the label command: " + response.final)
             return {"queued": True, "device_verified": False, "response": response}, 0
         if args.action == "project" and args.remote_action == "start":

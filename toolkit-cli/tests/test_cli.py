@@ -196,6 +196,14 @@ class CLITests(unittest.TestCase):
                 self.assertIn("error", result)
                 self.assertNotIn("queued", result)
 
+    def test_label_cli_rejects_unrecorded_200_completion_text(self):
+        from test_cgate import peer
+        with peer([[b"[1] 200 Accepted\r\n"]]) as ((host, port), sent):
+            result = self.cli("cgate", "--host", host, "--port", port, "label", "text", "//TEST/254/56", "1", "Hello", status=1)
+        self.assertEqual(sent, [b"[1] LIGHTING LABEL //TEST/254/56 0 1 - F0 0 48656c6c6f\r\n"])
+        self.assertIn("did not accept", result["error"])
+        self.assertNotIn("queued", result)
+
     def test_label_cache_clear_cli_uses_distinct_native_command_and_honest_result(self):
         from test_cgate import peer
         cases = (
