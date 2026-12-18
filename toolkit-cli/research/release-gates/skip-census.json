@@ -1523,7 +1523,7 @@
       "native": "all",
       "gated_tests": 11,
       "native_runnable_tests": 11,
-      "native_selected_tests": 33,
+      "native_selected_tests": 34,
       "sites": [
         {
           "scope": "tests/test_cli.py::CLINativeTests",
@@ -6997,7 +6997,7 @@
       "native": "all",
       "gated_tests": 1,
       "native_runnable_tests": 1,
-      "native_selected_tests": 5,
+      "native_selected_tests": 6,
       "sites": [
         {
           "scope": "tests/test_events.py::NativeEventTests",
