@@ -137,6 +137,41 @@ class NativeGrammarTests(unittest.TestCase):
                 db.rename_network(source, target)
         self.assertEqual(self.client.commands, [])
 
+    def test_create_network_classifies_the_recorded_creation_refusals(self):
+        from cbus_toolkit.cgate import CGateError, CGateResponse
+
+        class RefusingClient(CaptureClient):
+            def __init__(self, error):
+                super().__init__()
+                self.error = error
+
+            def command(self, command):
+                self.commands.append(command)
+                if command.startswith("DBCREATENET "):
+                    raise self.error
+                return CGateResponse(("200 OK.",), "200 OK.", 200)
+
+        for status, classification in ((400, "recorded"), (408, "recorded"),
+                                       (401, "unrecorded")):
+            with self.subTest(status=status):
+                final = f"{status} creation refused"
+                error = CGateError(CGateResponse((final,), final, status))
+                client = RefusingClient(error)
+                with self.assertRaises(CGateError) as captured:
+                    NativeDatabase(client).create_network(
+                        "TEST", 254, "Offline", "Cni", "127.0.0.1:1")
+                self.assertIs(captured.exception, error)
+                self.assertEqual(client.commands, [
+                    "PROJECT USE TEST",
+                    "DBCREATENET 254 Offline Cni 127.0.0.1:1",
+                ])
+                self.assertEqual(captured.exception.details["operation"],
+                                 "database-create-network")
+                self.assertEqual(captured.exception.details["reply_classification"],
+                                 classification)
+                self.assertFalse(captured.exception.details["cgate_accepted"])
+                self.assertFalse(captured.exception.details["automatic_replay"])
+
     def test_native_confirmation_stops_dependent_writes_and_backup_workflows(self):
         from cbus_toolkit.cgate import CGateResponse
         class Confirmation(CaptureClient):

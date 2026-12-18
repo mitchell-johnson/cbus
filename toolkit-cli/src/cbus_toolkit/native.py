@@ -161,7 +161,19 @@ class NativeDatabase:
         command = (f"DBCREATENET {_address(address)} {_token(name, 'network name')} "
                    f"{interface_type} {_token(interface_address, 'interface address')}")
         NativeProjects(self.client).operation("use", project)
-        created = _command(self.client, command)
+        from .cgate import CGateError
+        try:
+            created = _command(self.client, command)
+        except CGateError as error:
+            recorded = error.response.status in (400, 408)
+            error.details = {
+                "operation": "database-create-network", "command": command,
+                "sent": True, "automatic_replay": False,
+                "cgate_accepted": False, "device_effects_verified": False,
+                "response": error.response.final,
+                "reply_classification": "recorded" if recorded else "unrecorded",
+            }
+            raise
         creation_code = getattr(created, "code", 200)
         native_oid = (creation_code == 301 and re.fullmatch(
             r"301 OID=[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", created.final,
