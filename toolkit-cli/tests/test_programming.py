@@ -423,6 +423,34 @@ class ProgrammingTest(unittest.TestCase):
                                  "recorded" if recorded else "unrecorded")
                 self.assertFalse(captured.exception.details["automatic_replay"])
 
+    def test_managed_pp_read_refusals_classify_recorded_fragments(self):
+        from cbus_toolkit.cgate import CGateError, CGateResponse
+
+        cases = (
+            ("PP GET S Missing", 460, "460 No such parameter: Missing", True),
+            ("PP QUICKGET //CLI_TEST/254/p/20 Missing", 404, "404 Parameter not found", True),
+            ("PP QUICKGET //CLI_TEST/254/p/21 UnitName", 401,
+             "401 Bad object or device ID: Element //CLI_TEST/254/p/21 not found.", True),
+            ("PP GET S *", 408, "408 Operation failed", False),
+            ("PP GET_UNIT_SPEC KEY4.xml", 408,
+             "408 Operation failed: Unit spec file missing", False),
+            ("PP GET_UNIT_CATALOG", 408, "408 No Catalog Available", True),
+            ("PP SET S Name x", 460, "460 no such parameter", True),
+        )
+        for command, status, final, recorded in cases:
+            with self.subTest(command=command, status=status):
+                error = CGateError(CGateResponse((final,), final, status))
+                self.client.failures[command] = error
+                with self.assertRaises(CGateError) as captured:
+                    self.programmer._run(command)
+                self.assertIs(captured.exception, error)
+                self.assertEqual(captured.exception.details["operation"], "managed-pp")
+                self.assertEqual(captured.exception.details["reply_classification"],
+                                 "recorded" if recorded else "unrecorded")
+                self.assertEqual(captured.exception.details["matched_recorded_fragments"],
+                                 recorded)
+                self.assertFalse(captured.exception.details["automatic_replay"])
+
     def test_raw_data_and_tag_validation(self):
         with self.session() as session:
             for data in ("", "0", "GG", "0a 0b", "00\nPP END victim"):

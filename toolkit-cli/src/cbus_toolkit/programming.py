@@ -162,6 +162,27 @@ def _reply_final(reply: Any, rows: list[tuple[int, str]]) -> str:
     return ""
 
 
+def _recorded_managed_pp_error(head: list[str], status: int, final: str) -> bool:
+    key = tuple(token.upper() for token in head)
+    if key == ("PP", "LOCK"):
+        return status == 425 or "Lock failed" in final
+    if key == ("PP", "UNLOCK"):
+        return status == 426 or "Unlock failed" in final
+    if key in (("PP", "GET"), ("PP", "QUICKGET")):
+        return ("No such parameter" in final or "Parameter not found" in final
+                or (status == 401 and "Element" in final and "not found" in final))
+    if key in (("PP", "GET_UNIT_SPEC"), ("PP", "GET_UNIT_CATALOG")):
+        return status == 408 and "No Catalog Available" in final
+    if key[0] == "PP":
+        return any(fragment in final for fragment in (
+            "Programming session not found", "no such parameter",
+            "already exists", "project not open",
+            "Project is in use by another session",
+            "425 Lock failed", "426 Unlock failed",
+        ))
+    return False
+
+
 def _validate_managed_pp_reply(head: list[str], reply: Any,
                                rows: list[tuple[int, str]], code: int) -> None:
     final = _reply_final(reply, rows)
@@ -218,12 +239,7 @@ class Programmer:
         except CGateError as error:
             final = error.response.final
             status = error.response.status
-            recorded = (
-                (head == ["PP", "LOCK"]
-                 and (status == 425 or "Lock failed" in final))
-                or (head == ["PP", "UNLOCK"]
-                    and (status == 426 or "Unlock failed" in final))
-            )
+            recorded = _recorded_managed_pp_error(head, status, final)
             if not hasattr(error, "details"):
                 error.details = {
                     "operation": "managed-pp", "command": command,
