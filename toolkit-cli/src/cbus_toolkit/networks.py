@@ -466,10 +466,50 @@ class NativeNetworks:
         return self.client.command(f"NET RENAME {_token(address)} {_address(new_address)}" +
                                    ("" if fix_references else " nofixrefs"))
 
+    def project_identify(self, interface):
+        """Toolkit `NET PROJECT_IDENTIFY <interface>` (ProjectIdentify, issue #166)."""
+        command = f"NET PROJECT_IDENTIFY {_token(interface, 'interface address')}"
+        operation = "net-project-identify"
+        try:
+            response = self.client.command(command)
+        except CGateError as error:
+            _family_refused(operation, command, error.response)
+        except RuntimeError as error:
+            _family_transport_refusal(operation, command, error)
+        if response.status == 305 and "nt=" in response.final:
+            receipt = _family_receipt()
+            receipt.update({"operation": operation, "command": command,
+                            "cgate_accepted": True, "response": response.final})
+            match = re.search(r"\bProject=(\S+)", response.final)
+            if match:
+                receipt["project"] = None if match[1] == "null" else match[1]
+            count = re.search(r"\bUnitCount=([0-9]+)", response.final)
+            if count:
+                receipt["unit_count"] = int(count[1])
+            return receipt
+        _family_unmodeled(operation, command, response.final)
+
     def set_project_identity(self, address, project):
-        return self.client.command(
+        """Toolkit `NET SET_PROJECT_IDENTIFY <net> <project>` (NetProjectIdentifySet)."""
+        command = (
             f"NET SET_PROJECT_IDENTIFY {_token(address)} {_project_identity(project)}"
         )
+        operation = "net-set-project-identify"
+        try:
+            response = self.client.command(command)
+        except CGateError as error:
+            _family_refused(
+                operation, command, error.response,
+                ("Can't find unit to set project name in",),
+            )
+        except RuntimeError as error:
+            _family_transport_refusal(operation, command, error)
+        if response.status == 200 and "OK" in response.final:
+            receipt = _family_receipt()
+            receipt.update({"operation": operation, "command": command,
+                            "cgate_accepted": True, "response": response.final})
+            return receipt
+        _family_unmodeled(operation, command, response.final)
 
     def calculate(self, address):
         address = _token(address)

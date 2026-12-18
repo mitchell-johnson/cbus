@@ -578,3 +578,74 @@ class PortListTests(ToolkitCommandFamilyTests):
         with peer([[b"[1] 200 ok\r\n"]]) as ((host, port), sent):
             failure = self.cli_failure(host, port, "port", "list")
         self.assertEqual(failure["reply_classification"], "unmodeled")
+
+
+class NetworkProjectIdentityTests(ToolkitCommandFamilyTests):
+    """Toolkit's recovered NET PROJECT_IDENTIFY / SET_PROJECT_IDENTIFY families (#166)."""
+
+    def test_network_project_identify_sends_native_text_and_returns_receipt(self):
+        with peer([[b"[1] 305 Project=TEST UnitCount=2\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "network", "project-identify",
+                              "cni@127.0.0.1:10001")
+        self.assertEqual(sent, [b"[1] NET PROJECT_IDENTIFY cni@127.0.0.1:10001\r\n"])
+        self.assertEqual(result["operation"], "net-project-identify")
+        self.assertEqual(result["command"], "NET PROJECT_IDENTIFY cni@127.0.0.1:10001")
+        self.assertEqual(result["project"], "TEST")
+        self.assertEqual(result["unit_count"], 2)
+        self.assertTrue(result["cgate_accepted"])
+        self.assertFalse(result["device_effects_verified"])
+        self.assertFalse(result["automatic_replay"])
+
+    def test_network_project_identify_accepts_absent_project_marker(self):
+        with peer([[b"[1] 305 Project=null UnitCount=0\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "network", "project-identify",
+                              "cni@127.0.0.1:10001")
+        self.assertEqual(sent, [b"[1] NET PROJECT_IDENTIFY cni@127.0.0.1:10001\r\n"])
+        self.assertIsNone(result["project"])
+        self.assertEqual(result["unit_count"], 0)
+        self.assertTrue(result["cgate_accepted"])
+
+    def test_network_project_identify_unmodeled_finish_fails_closed(self):
+        with peer([[b"[1] 302 interface=cni@127.0.0.1:10001 project=TEST\r\n"]]) as (
+                (host, port), sent):
+            failure = self.cli_failure(host, port, "network", "project-identify",
+                                       "cni@127.0.0.1:10001")
+        self.assertEqual(sent, [b"[1] NET PROJECT_IDENTIFY cni@127.0.0.1:10001\r\n"])
+        self.assertEqual(failure["reply_classification"], "unmodeled")
+        self.assertFalse(failure["cgate_accepted"])
+
+    def test_network_project_identify_server_error_fails_closed(self):
+        with peer([[b"[1] 408 Operation failed: bad interface specification\r\n"]]) as (
+                (host, port), sent):
+            failure = self.cli_failure(host, port, "network", "project-identify",
+                                       "cni@")
+        self.assertEqual(sent, [b"[1] NET PROJECT_IDENTIFY cni@\r\n"])
+        self.assertFalse(failure["cgate_accepted"])
+        self.assertEqual(failure["reply_classification"], "unrecorded")
+
+    def test_network_set_project_identity_accepts_200_ok(self):
+        with peer([[b"[1] 200 OK.\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "network", "set-project",
+                              "//TEST/254", "TEST")
+        self.assertEqual(sent, [b"[1] NET SET_PROJECT_IDENTIFY //TEST/254 TEST\r\n"])
+        self.assertEqual(result["operation"], "net-set-project-identify")
+        self.assertTrue(result["cgate_accepted"])
+        self.assertFalse(result["device_effects_verified"])
+        self.assertFalse(result["persistence_verified"])
+        self.assertFalse(result["automatic_replay"])
+
+    def test_network_set_project_identity_classifies_recorded_408(self):
+        with peer([[b"[1] 408 Operation failed: Can't find unit to set project name in\r\n"]]) as (
+                (host, port), sent):
+            failure = self.cli_failure(host, port, "network", "set-project",
+                                       "//TEST/254", "TEST")
+        self.assertEqual(sent, [b"[1] NET SET_PROJECT_IDENTIFY //TEST/254 TEST\r\n"])
+        self.assertFalse(failure["cgate_accepted"])
+        self.assertEqual(failure["reply_classification"], "recorded")
+
+    def test_network_set_project_identity_unmodeled_finish_fails_closed(self):
+        with peer([[b"[1] 200 unexpected\r\n"]]) as ((host, port), sent):
+            failure = self.cli_failure(host, port, "network", "set-project",
+                                       "//TEST/254", "TEST")
+        self.assertEqual(sent, [b"[1] NET SET_PROJECT_IDENTIFY //TEST/254 TEST\r\n"])
+        self.assertEqual(failure["reply_classification"], "unmodeled")

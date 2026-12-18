@@ -1857,6 +1857,8 @@ def build_parser():
     p.add_argument("--no-burden", action="store_true", help="Clear Get Network Burden")
     p.add_argument("--no-clock", action="store_true", help="Clear Get Network Clock")
     p.add_argument("--project", help="Select this loaded project in the C-Gate session first")
+    p = netops.add_parser("project-identify", help="Read the project identity on an interface")
+    p.add_argument("interface", help="Interface address in type@address form")
     for action in ("state", "open", "close", "flush", "delete", "sync", "sync-new", "discover", "check-units", "unravel", "clocks", "tree", "rename", "set-project", "wait-ready", "calculate"):
         p = netops.add_parser(action)
         p.add_argument("address")
@@ -3821,6 +3823,8 @@ def _network(args, client):
         return network.tree(args.address, xml=args.xml, details=args.details, sync=args.sync)
     if action == "rename":
         return network.rename(args.address, args.new_address, fix_references=not args.no_fix_references)
+    if action == "project-identify":
+        return network.project_identify(args.interface)
     if action == "set-project":
         return network.set_project_identity(args.address, args.project)
     if action == "wait-ready":
