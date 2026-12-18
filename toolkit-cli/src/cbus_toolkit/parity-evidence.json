@@ -33,7 +33,7 @@
         "target": "owned C-Gate 3.4.0.2001 native external command-session payload capture",
         "artifact_sha256": "d2752f56f3e0abcbff10d805e7803b29704337368b09580e5685e3b3bf6d3c5f"
       },
-      "source_revision": "ee9a6aa71c043f16bb879b5d8f85eaa77f1c4402",
+      "source_revision": "e06b28881cfff0d01cfcda7daa63daaa3febf787",
       "command": "/Volumes/external/cbus-toolkit-storage-20260915-v2/thermostat-integration-validation-20261004/primary-python-runtime/bin/python research/run_cgate_session_cmqttd_differential.py --cmqttd-bin /Users/mitchell/source/cbus/rust/target/debug/cmqttd --output research/fixtures/cgate-session-differential-cmqttd.json",
       "exit_code": 0,
       "invalidates_on": {
@@ -279,11 +279,11 @@
         {
           "role": "report",
           "path": "research/fixtures/cgate-session-differential-cmqttd.json",
-          "sha256": "79af93605d9d6864dbbe9e604914c1521c3a638f423fe8f5b9aa3ce9d48c2f36"
+          "sha256": "fdf5111b2315e04a471a03c59d3b4e969b84a791e8014dc1684652933e30d966"
         }
       ],
       "skips": [],
-      "record_sha256": "12bfe94684b5a8eb1eb8ff9ec5586ef04e27e52798355168b158f63ff729cacf"
+      "record_sha256": "140df2bf3be0dd806c0cc1a0bdf00cbc3929363d335e8e5b501f762fc42f5301"
     },
     {
       "id": "evidence:cgate-session-id-tagged-wire-differential-v1",
@@ -318,7 +318,7 @@
         "target": "owned C-Gate 3.4.0.2001 native numeric-tag SESSION_ID wire capture",
         "artifact_sha256": "76f77ea955a6575700ea350aba52f8b136599119c07d955f4d04cce3ab5469c8"
       },
-      "source_revision": "ee9a6aa71c043f16bb879b5d8f85eaa77f1c4402",
+      "source_revision": "e06b28881cfff0d01cfcda7daa63daaa3febf787",
       "command": "/Volumes/external/cbus-toolkit-storage-20260915-v2/thermostat-integration-validation-20261004/primary-python-runtime/bin/python research/cgate_tagged_session_differential.py --mock-bin /Users/mitchell/source/cbus/rust/target/debug/cgate-mock --cmqttd-bin /Users/mitchell/source/cbus/rust/target/debug/cmqttd --output-dir research/runtime",
       "exit_code": 0,
       "invalidates_on": {
@@ -566,11 +566,11 @@
         {
           "role": "report",
           "path": "research/fixtures/cgate-tagged-session-differential-cmqttd.json",
-          "sha256": "b9682b623b884c4e576fd9bf9d42c70fffc97dcd3722f390651d9bba3a398ffd"
+          "sha256": "4062d2a8d8007219c9aeccf41b7bdf3e90c7e21a9f18585647cc5eb2f80b538c"
         }
       ],
       "skips": [],
-      "record_sha256": "a79a947a7a9629801fbc0c51349052091119980b523d448cbbc9ccd085853338"
+      "record_sha256": "9d0f9f7c34e9297dde5964aac7dadc5051a35fc4db980037e4d166963dff674b"
     },
     {
       "id": "evidence:cgate-session-id-physical-applicability-v1",
@@ -611,7 +611,7 @@
         "kind": "offline",
         "identity": "source-bound review of the owned native loopback capture and local-only C-Gate path contracts"
       },
-      "source_revision": "ee9a6aa71c043f16bb879b5d8f85eaa77f1c4402",
+      "source_revision": "e06b28881cfff0d01cfcda7daa63daaa3febf787",
       "command": "PYTHONPATH=src python3 research/cgate_session_physical_applicability.py --output research/fixtures/cgate-session-physical-applicability.json",
       "exit_code": 0,
       "invalidates_on": {
@@ -647,11 +647,11 @@
         {
           "role": "report",
           "path": "research/fixtures/cgate-session-physical-applicability.json",
-          "sha256": "c77fc6b518d99ce58811ed27e68cfa389cea32232b38ad1c9d6a23175fcc9296"
+          "sha256": "2866c196ae56e78f7672aca4a187773162098b34e9b8814b13a4812bdb29676c"
         }
       ],
       "skips": [],
-      "record_sha256": "6b583a7857ba3802916a9a408621302e270ede481bb369a259f4227fdb7d400d"
+      "record_sha256": "d59bbdf4fe45b5c71314539d6362a15c9c1d57de4e3cd30a0000c7dc3d3a8caf"
     },
     {
       "id": "evidence:toolkit-help-documentation-disposition-v1",
@@ -35878,7 +35878,7 @@
         "kind": "offline",
         "identity": "source-bound documentation-scope review of the Toolkit 1.18.0 help census"
       },
-      "source_revision": "ee9a6aa71c043f16bb879b5d8f85eaa77f1c4402",
+      "source_revision": "e06b28881cfff0d01cfcda7daa63daaa3febf787",
       "command": "PYTHONPATH=src:research python3 research/toolkit_help_disposition.py --output research/fixtures/toolkit-help-documentation-disposition.json",
       "exit_code": 0,
       "invalidates_on": {
@@ -35942,11 +35942,11 @@
         {
           "role": "report",
           "path": "research/fixtures/toolkit-help-documentation-disposition.json",
-          "sha256": "3291be906be530257453ccc31ad4dc49f4f8d4a2fa93f6e8807d029d9d0bf00e"
+          "sha256": "ca38819491b1cd65fa3a028dc8c31d91b994afbe88ea82be60c2a7ebb1ea2f27"
         }
       ],
       "skips": [],
-      "record_sha256": "b2a1a67d97ead89356b59829d9ba769499f5c50eb164c3bb46b8d83afd7b31a2"
+      "record_sha256": "bc3d144440da01d3cd4376c9dfc2c812dc40a7145fcfde65f7ba4496a8de5a8e"
     }
   ]
 }
