@@ -54,6 +54,66 @@ class NativeGrammarTests(unittest.TestCase):
             database.set_xml("//TEST/254/56/1", "")
         self.assertEqual(client.commands, [])
 
+    def test_set_xml_classifies_only_the_recovered_oid_reply_and_446_refusal(self):
+        from cbus_toolkit.cgate import CGateError, CGateResponse
+        from cbus_toolkit.native_commands import NativeCommandError
+
+        class DocumentClient(CaptureClient):
+            def __init__(self, response=None, error=None):
+                super().__init__()
+                self.response = response
+                self.error = error
+
+            def command_document(self, command, document):
+                self.commands.append((command, document))
+                if self.error is not None:
+                    raise self.error
+                return self.response
+
+        document = "<Group><OID>11111111-1111-4111-8111-111111111111</OID></Group>"
+        accepted = CGateResponse(
+            ("301 OID=11111111-1111-4111-8111-111111111111",),
+            "301 OID=11111111-1111-4111-8111-111111111111", 301)
+        client = DocumentClient(response=accepted)
+        self.assertIs(NativeDatabase(client).set_xml("//TEST/254/56/1", document), accepted)
+        self.assertEqual(len(client.commands), 1)
+
+        for reply in (
+            CGateResponse(("200 OK.",), "200 OK.", 200),
+            CGateResponse(("301 OID=",), "301 OID=", 301),
+            CGateResponse(("301 OID=one two",), "301 OID=one two", 301),
+        ):
+            with self.subTest(reply=reply.final):
+                client = DocumentClient(response=reply)
+                with self.assertRaises(NativeCommandError) as captured:
+                    NativeDatabase(client).set_xml("//TEST/254/56/1", document)
+                self.assertEqual(len(client.commands), 1)
+                self.assertEqual(captured.exception.details["operation"], "database-set-xml")
+                self.assertEqual(captured.exception.details["reply_classification"], "unmodeled")
+                self.assertFalse(captured.exception.details["cgate_accepted"])
+                self.assertFalse(captured.exception.details["automatic_replay"])
+
+        recorded = CGateError(CGateResponse(
+            ("446 Unable to set XML: org.xml.sax.SAXParseException;",),
+            "446 Unable to set XML: org.xml.sax.SAXParseException;", 446))
+        client = DocumentClient(error=recorded)
+        with self.assertRaises(CGateError) as captured:
+            NativeDatabase(client).set_xml("//TEST/254/56/1", document)
+        self.assertEqual(len(client.commands), 1)
+        self.assertIs(captured.exception, recorded)
+        self.assertEqual(captured.exception.details["reply_classification"], "recorded")
+        self.assertTrue(captured.exception.details["matched_recorded_fragments"])
+        self.assertFalse(captured.exception.details["automatic_replay"])
+
+        unrecorded = CGateError(CGateResponse(
+            ("401 Bad object or device ID",), "401 Bad object or device ID", 401))
+        client = DocumentClient(error=unrecorded)
+        with self.assertRaises(CGateError) as captured:
+            NativeDatabase(client).set_xml("//TEST/254/56/1", document)
+        self.assertEqual(len(client.commands), 1)
+        self.assertEqual(captured.exception.details["reply_classification"], "unrecorded")
+        self.assertFalse(captured.exception.details["matched_recorded_fragments"])
+
     def test_address_and_project_name_validation(self):
         projects = NativeProjects(self.client)
         for name in ("NINECHARS", "../../x", "name two", ""):

@@ -111,17 +111,46 @@ class NativeDatabase:
         """Submit one complete native DBSETXML document without an implicit save.
 
         The transport owns here-document framing and its ambiguity boundary.
-        C-Gate returns 200 for scalar XML and 301 for typed-object replacement.
+        The recovered DBSetXML client accepts one ``301 OID=...`` completion
+        and classifies ``446`` with the ``unable to set xml`` fragment as a
+        refusal. Other completions fail closed; one command is never replayed.
         """
         path = _token(path, "database path")
         if "<" in path or ">" in path:
             raise ValueError("Database path cannot contain XML delimiters")
         if not isinstance(document, str) or not document:
             raise ValueError("Native XML document must be nonempty text")
-        response = self.client.command_document(f"DBSETXML {path}", document)
-        if getattr(response, "code", None) not in (200, 301):
-            raise RuntimeError("Native XML replacement did not complete: " + response.final)
-        return response
+        command = f"DBSETXML {path}"
+        from .cgate import CGateError
+        try:
+            response = self.client.command_document(command, document)
+        except CGateError as error:
+            final = error.response.final
+            matched = (error.response.status == 446
+                       and "unable to set xml" in final.lower())
+            error.details = {
+                "operation": "database-set-xml", "command": command,
+                "sent": True, "automatic_replay": False,
+                "cgate_accepted": False, "device_effects_verified": False,
+                "response": final,
+                "reply_classification": "recorded" if matched else "unrecorded",
+                "matched_recorded_fragments": matched,
+            }
+            raise
+        final = getattr(response, "final", "")
+        status = getattr(response, "code", getattr(response, "status", None))
+        if status == 301 and re.fullmatch(r"301 OID=\S+", final):
+            return response
+        from .native_commands import NativeCommandError
+        raise NativeCommandError(
+            f"unmodeled C-Gate reply for database-set-xml ({command}): {final!r}",
+            {
+                "operation": "database-set-xml", "command": command,
+                "sent": True, "automatic_replay": False,
+                "cgate_accepted": False, "device_effects_verified": False,
+                "accepted": False, "response": final,
+                "reply_classification": "unmodeled",
+            })
 
     def create_network(self, project, address, name, interface_type, interface_address):
         """Create all required network fields, then load its closed runtime model."""
