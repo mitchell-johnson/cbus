@@ -1,7 +1,7 @@
 {
   "format": "cbus-parity-test-report-v1",
   "result": "passed",
-  "source_revision": "e06b28881cfff0d01cfcda7daa63daaa3febf787",
+  "source_revision": "b8a26ed648d26ccbc62c9b5ebc7aedc492d1076a",
   "command": "PYTHONPATH=src:research python3 research/toolkit_help_disposition.py --output research/fixtures/toolkit-help-documentation-disposition.json",
   "exit_code": 0,
   "source_inputs": {
