@@ -97,7 +97,18 @@ def start_project(client, name):
     transport. The operation is registered outside NativeProjects and outside
     the archived source-contract nodes.
     """
-    return _command(client, f"PROJECT START {_project(name)}")
+    response = _command(client, f"PROJECT START {_project(name)}")
+    if getattr(response, "code", 200) != 200:
+        raise RuntimeError(
+            f"unmodeled C-Gate reply for project start: {response.final!r}")
+    final = getattr(response, "final", None)
+    if isinstance(final, str):
+        if "project not closed" in final.lower():
+            raise RuntimeError("C-Gate refused project start: " + final)
+        if not final.upper().startswith("200 OK"):
+            raise RuntimeError(
+                f"unmodeled C-Gate reply for project start: {final!r}")
+    return response
 
 
 class NativeDatabase:

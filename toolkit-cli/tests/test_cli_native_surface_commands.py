@@ -65,6 +65,14 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
     def test_project_start_rejects_invalid_names_before_sending(self):
         self.cli_argparse_failure("project", "start")
 
+    def test_project_start_unrecorded_completion_fails_closed(self):
+        for wire in (b"[1] 200 Maybe\r\n", b"[1] 300 Pending\r\n"):
+            with self.subTest(wire=wire), peer([[wire]]) as ((host, port), sent):
+                failure = self.cli_failure(host, port, "project", "start", "TOOLKIT")
+            self.assertEqual(sent, [b"[1] PROJECT START TOOLKIT\r\n"])
+            self.assertEqual(failure["type"], "RuntimeError")
+            self.assertIn("unmodeled", failure["error"])
+
     # -- config obget / obset ---------------------------------------------------
 
     def test_config_obget_streams_rows_and_finishes_on_303(self):
