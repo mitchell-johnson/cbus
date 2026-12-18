@@ -265,7 +265,7 @@ class ParityRegisterTests(unittest.TestCase):
         self.assertIsNone(
             report["acceptance_by_dimension"]["original_differential"]["percent"]
         )
-        self.assertEqual(report["obligations"]["total"], 1153)
+        self.assertEqual(report["obligations"]["total"], 1265)
         self.assertEqual(report["obligations"]["defined"], 3)
         self.assertEqual(report["obligations"]["accepted"], 0)
         self.assertEqual(report["legacy_category_summary"]["implemented"], 18)
@@ -289,9 +289,9 @@ class ParityRegisterTests(unittest.TestCase):
             },
         )
         self.assertEqual(report["scope_items"]["total"], 22106)
-        self.assertEqual(report["scope_items"]["unresolved"], 22106)
+        self.assertEqual(report["scope_items"]["unresolved"], 8802)
         self.assertEqual(report["source_inventory"]["total_domains"], 15)
-        self.assertEqual(report["source_inventory"]["resolved_domains"], 0)
+        self.assertEqual(report["source_inventory"]["resolved_domains"], 8)
         self.assertEqual(report["evidence_records"], 3)
         self.assertEqual(
             report["acceptance_by_dimension"]["original_differential"]["accepted"], 3
@@ -1747,11 +1747,11 @@ class ParityRegisterTests(unittest.TestCase):
         history = register["denominator_history"]
         self.assertEqual(
             [entry["counts"]["obligations"] for entry in history],
-            [39, 39, 481, 484, 486, 487, 487, 487, 490, 1153],
+            [39, 39, 481, 484, 486, 487, 487, 487, 490, 1153, 1265],
         )
         self.assertEqual(register["denominator_version"], history[-1]["version"])
         self.assertEqual(
-            history[-1]["counts"], {"obligations": 1153, "scope_items": 22106, "workflows": 28}
+            history[-1]["counts"], {"obligations": 1265, "scope_items": 22106, "workflows": 28}
         )
         self.assertEqual(len({entry["version"] for entry in history}), len(history))
         ledger = json.loads((ROOT / "src/cbus_toolkit/capabilities.json").read_text())
@@ -1806,7 +1806,7 @@ class ParityRegisterTests(unittest.TestCase):
         self.assertEqual(report["placeholder_obligations"], 4)
         self.assertEqual(report["without_obligations"], [])
         self.assertEqual(
-            sum(row["obligations"] for row in report["by_id"].values()), 1153
+            sum(row["obligations"] for row in report["by_id"].values()), 1265
         )
         self.assertIsNone(report["by_id"]["workflow:projects"]["accepted_percent"])
 

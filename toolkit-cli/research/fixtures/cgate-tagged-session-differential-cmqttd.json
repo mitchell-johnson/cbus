@@ -12,7 +12,7 @@
     "sha256": "92de03bfd2a0d53e1abc0b4ca94b4a04ba063d5c280351f595e4aa0d078ecd67",
     "provenance": "current-build"
   },
-  "source_revision": "3969477e4eaef9ceecaf5381325a38ed6260b707",
+  "source_revision": "3b028ed1ce67388236d326f0e97daaf7950e2cdb",
   "source_fingerprint": {
     ".github/workflows/ci.yml": "cd900a1beb029b5152460e0f2c8523722650e37cfe164f305e57bccc00385d82",
     "docs/cmqttd-cgate.md": "3ff4074924c5bb4156e72a0da857a57d509ee55e3dd7223c898c8af0e7e833e3",
@@ -230,7 +230,7 @@
     "rust/testdata/vectors/ordinary_level_value_safe_owned.json": "649c34882af9979f14749a933994d127a2cd3a1231df9fce4fe9b9255d4f0fd4",
     "rust/testdata/vectors/selected_serial_plan.jsonl": "7d707b8e72436f528190025c93c3f018a31527b45152f85aa84b9e16b41120c1",
     "toolkit-cli/Makefile": "3c99a85ee616386e2297a1680c41770eccfdca4aaf332aac404bb45e19f49932",
-    "toolkit-cli/research/build_parity_register.py": "a91758ef3bbcf29f06d8cbf2b54b4c9a4e80a9770891de7aa740e7e248e43bac",
+    "toolkit-cli/research/build_parity_register.py": "082de0ebd7924d6f32c8891d3fdf0247180850bc59dc76618fb89f00ff981a02",
     "toolkit-cli/research/cgate_session_differential.py": "29fc1d9a5994c13522067c0b47d94fdadeb3b5f2b0e3ce0704f54102b4f986d4",
     "toolkit-cli/research/cgate_tagged_session_differential.py": "fddfd2d9e1440ff3a8110dedc29e6562b9a957379cbd080bdfef87c80eb15bf0",
     "toolkit-cli/research/experiments/2026-09-28/cgate-tagged-session-native.json": "76f77ea955a6575700ea350aba52f8b136599119c07d955f4d04cce3ab5469c8",
@@ -240,7 +240,7 @@
     "toolkit-cli/src/cbus_toolkit/parity.py": "99ee49e630d6b8f02bae8c46b1953af53e87d143c64396857e03f6d2063f8751",
     "toolkit-cli/src/cbus_toolkit/simulator.py": "28cafec8fc4bbd504b5c946c8965d86803761e1f7cbc833e601d7f3276bf04e5",
     "toolkit-cli/tests/test_cgate_tagged_session_differential.py": "344e941940f3b6833b2768958534becfc256bbb004fecb7e48cb7924af344c15",
-    "toolkit-cli/tests/test_parity_register.py": "ca0658029c4ce3442b6456c9490d0d609f4e49e0e448acb751a2be73297922c7"
+    "toolkit-cli/tests/test_parity_register.py": "fa090eb6f5dbb6e0b43a5f348e5265d174d0aa94f918e43135e5d4d548c92f2e"
   },
   "normalization": [
     "queried external cmdN identity",
@@ -253,8 +253,8 @@
     "b": "201 cmqttd C-Gate service ready\r\n"
   },
   "peer_ports": {
-    "a": 49392,
-    "b": 49393
+    "a": 62666,
+    "b": 62667
   },
   "cases": [
     {
@@ -308,9 +308,9 @@
         "[502] 300 sessionID=<session:b> origin=/127.0.0.1:<port:b> from=<timestamp:b>\r\n"
       ],
       "rust_wire_reply": [
-        "[502] 300-sessionID=cmd1 origin=internal from=20261218-090253 tag=Console\r\n",
-        "[502] 300-sessionID=cmd3 origin=/127.0.0.1:49392 from=20261218-090253\r\n",
-        "[502] 300 sessionID=cmd5 origin=/127.0.0.1:49393 from=20261218-090253\r\n"
+        "[502] 300-sessionID=cmd1 origin=internal from=20261218-153321 tag=Console\r\n",
+        "[502] 300-sessionID=cmd3 origin=/127.0.0.1:62666 from=20261218-153321\r\n",
+        "[502] 300 sessionID=cmd5 origin=/127.0.0.1:62667 from=20261218-153321\r\n"
       ],
       "result": "passed"
     },
@@ -365,9 +365,9 @@
         "[504] 300 sessionID=<session:b> origin=/127.0.0.1:<port:b> from=<timestamp:b> tag=native-b\r\n"
       ],
       "rust_wire_reply": [
-        "[504] 300-sessionID=cmd1 origin=internal from=20261218-090253 tag=Console\r\n",
-        "[504] 300-sessionID=cmd3 origin=/127.0.0.1:49392 from=20261218-090253 tag=native-a\r\n",
-        "[504] 300 sessionID=cmd5 origin=/127.0.0.1:49393 from=20261218-090253 tag=native-b\r\n"
+        "[504] 300-sessionID=cmd1 origin=internal from=20261218-153321 tag=Console\r\n",
+        "[504] 300-sessionID=cmd3 origin=/127.0.0.1:62666 from=20261218-153321 tag=native-a\r\n",
+        "[504] 300 sessionID=cmd5 origin=/127.0.0.1:62667 from=20261218-153321 tag=native-b\r\n"
       ],
       "result": "passed"
     },
@@ -388,9 +388,9 @@
         "[603] 300 sessionID=<session:b> origin=/127.0.0.1:<port:b> from=<timestamp:b> tag=native-b\r\n"
       ],
       "rust_wire_reply": [
-        "[603] 300-sessionID=cmd1 origin=internal from=20261218-090253 tag=Console\r\n",
-        "[603] 300-sessionID=cmd3 origin=/127.0.0.1:49392 from=20261218-090253 tag=native-a\r\n",
-        "[603] 300 sessionID=cmd5 origin=/127.0.0.1:49393 from=20261218-090253 tag=native-b\r\n"
+        "[603] 300-sessionID=cmd1 origin=internal from=20261218-153321 tag=Console\r\n",
+        "[603] 300-sessionID=cmd3 origin=/127.0.0.1:62666 from=20261218-153321 tag=native-a\r\n",
+        "[603] 300 sessionID=cmd5 origin=/127.0.0.1:62667 from=20261218-153321 tag=native-b\r\n"
       ],
       "result": "passed"
     },
@@ -428,9 +428,9 @@
         "[604] 300 sessionID=<session:b> origin=/127.0.0.1:<port:b> from=<timestamp:b> tag=native-b\r\n"
       ],
       "rust_wire_reply": [
-        "[604] 300-sessionID=cmd1 origin=internal from=20261218-090253 tag=Console\r\n",
-        "[604] 300-sessionID=cmd3 origin=/127.0.0.1:49392 from=20261218-090253 tag=native-a\r\n",
-        "[604] 300 sessionID=cmd5 origin=/127.0.0.1:49393 from=20261218-090253 tag=native-b\r\n"
+        "[604] 300-sessionID=cmd1 origin=internal from=20261218-153321 tag=Console\r\n",
+        "[604] 300-sessionID=cmd3 origin=/127.0.0.1:62666 from=20261218-153321 tag=native-a\r\n",
+        "[604] 300 sessionID=cmd5 origin=/127.0.0.1:62667 from=20261218-153321 tag=native-b\r\n"
       ],
       "result": "passed"
     },

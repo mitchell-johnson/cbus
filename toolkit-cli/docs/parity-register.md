@@ -52,7 +52,8 @@ changes no provisional source count, and supplies no physical cache readback.
   provisional scope mappings and obligation records. It contains one
   source-bound provisional obligation for each of the 445 C-Gate paths, the
   42 historical umbrella obligations, three scoped `SESSION_ID` functions and
-  663 workflow-derived dialog/command-class obligations.
+  775 workflow-derived dialog, executable-resource and command-class
+  obligations.
 - `src/cbus_toolkit/parity-evidence.json` contains a scoped, source-bound
   `SESSION_ID` original-differential receipt and a separate physical
   applicability decision. Historical paths and test filenames remain outside
@@ -110,13 +111,15 @@ changes no provisional source count, and supplies no physical cache readback.
   an invented dialog. The file contains identifiers and hashes only.
 - `research/workflow-allocation-recipe.json` and
   `research/workflow_allocation.py` deterministically allocate one derived
-  obligation per mapped executable form/workflow and command-class/workflow
-  pair. The recipe first uses help-topic family membership from the dialog
-  map and form help links, then reviewed class-name rules and reviewed
-  caller/command-class rules (allocation triage only). It covers all 26 help
-  workflows and C-Gate command service and explicitly excludes the
-  placeholder umbrella. The 663 derived obligations (317 toolkit-dialog and
-  346 toolkit-command) are provisional and pending in
+  obligation per mapped executable form/workflow, executable form resource
+  without a command-class dialog/workflow, and command-class/workflow pair.
+  The recipe first uses help-topic family membership from the dialog map and
+  form help links, then reviewed class-name, caller/command-class and
+  resource rules (allocation triage only). It covers all 26 help workflows
+  and the C-Gate command service and explicitly excludes the placeholder
+  umbrella. The 775 derived obligations (423 toolkit-dialog covering all 383
+  command-map forms plus 29 additional executable form resources, and 352
+  toolkit-command) are provisional and pending in
   `toolkit-differential-acceptance`; they add no acceptance claim.
 
 Run:
@@ -204,7 +207,7 @@ Toolkit workflow families, or a ledger row without exactly one allocation.
 implemented, accepted and blocked counts. Its accepted percentage is `null`
 under the same rule as the overall percentage. Every one of the 26 Toolkit
 help workflow families and the C-Gate command service now has at least one
-obligation, including the 663 deterministic dialog/command-class-derived
+obligation, including the 775 deterministic dialog/executable-resource/command-class-derived
 obligations allocated by the recipe. Four cross-workflow historical ledger
 rows (`toolkit-surface-census`, `toolkit-differential-acceptance`,
 `unit-hardware-acceptance` and `preferences-and-update-workflow`) remain
@@ -228,10 +231,11 @@ The earlier entries were reconstructed from the Git history of
 `parity-obligations.json`: 39 umbrella obligations (two versions), 481 after
 the C-Gate path expansion, 484 after the `SESSION_ID` pilot, 486 after the
 topology and project-documentation rows and 487 after the DALI row. Later
-entries record the 490 obligations after the recovered Toolkit command roots
-and the current `provisional-2026-12-18.1` entry with 1,153 obligations: the
-490 source-bound obligations plus 663 workflow-allocated dialog and command
-class obligations. Scope items remain 22,106 and workflows 28.
+entries record the 490 obligations after the recovered Toolkit command roots,
+`provisional-2026-12-18.1` with 1,153 obligations, and the current
+`provisional-2026-12-18.2` entry with 1,265 obligations: the 490 source-bound
+obligations plus 775 workflow-allocated dialog, executable-resource and
+command-class obligations. Scope items remain 22,106 and workflows 28.
 
 ## Evidence invalidation
 
@@ -480,25 +484,33 @@ evidence.
 
 ## Current result
 
-The current register, denominator version `provisional-2026-12-18.1`, has 28
+The current register, denominator version `provisional-2026-12-18.2`, has 28
 workflows, all of which have members. It has 42 provisional historical
 ledger obligations, 445 provisional C-Gate path obligations, three C-Gate
-functional pilot obligations and 663 provisional workflow-derived dialog and
-command-class obligations (1,153 total), with zero fully accepted obligations
-and three evidence records. One work item, P9.01, has a verified closure
-receipt. Two evidence records accept only the original-differential dimension
-of the three scoped functions: the nine-case payload comparison and the
-eleven-case exact numeric-tag wire comparison. The third marks their physical
-dimension not applicable to the owned loopback profile.
-The 1,153 records overlap and are not a deduplicated functional denominator.
-All 22,106 source records and 15 source domains remain unresolved, so
-`census_complete` remains false. Executable forms, controls and event
-bindings are now counted, and the decompile-derived command-class map and
-deterministic recipe give every workflow dialog/command-class obligations.
-C-Gate paths have a deterministic per-axis contract inventory and a
-one-to-one obligation mapping, while the unresolved subaxes above, functional
-deduplication, undocumented Toolkit branches and catalogue firmware profiles
-remain open.
-The legacy ledger still reports 18 implemented, 22 in
-progress and 2 pending rows, or 42.86% of category labels. That value is
-explicitly marked as not being a functionality estimate.
+functional pilot obligations and 775 provisional workflow-derived dialog,
+executable-resource and command-class obligations (1,265 total), with zero
+fully accepted obligations and three evidence records. One work item, P9.01,
+has a verified closure receipt. Two evidence records accept only the
+original-differential dimension of the three scoped functions: the nine-case
+payload comparison and the eleven-case exact numeric-tag wire comparison. The
+third marks their physical dimension not applicable to the owned loopback
+profile.
+The 1,265 records overlap and are not a deduplicated functional denominator.
+Of the 22,106 source records, 13,304 are now mapped to specific functional
+obligations with `functional_obligation` dispositions: 118 dialogs, 179
+macro-reference leaves, 209 public command blocks, 445 C-Gate paths, 412
+executable forms, 10,102 executable controls and 1,839 executable event
+bindings. Eight of the 15 source domains are resolved. The remaining 8,802
+unresolved records are 3,767 help topics, 3,680 headings, 1,349 anchors and
+six unindexed HTML files; the unresolved domains are `indexed_topics`,
+`page_headings`, `page_anchors`, `unindexed_html`,
+`undocumented_toolkit_branches`, `cgate_selector_state_effect_contracts` and
+`catalogue_device_firmware_profiles`. The 17 dialog-map unit-type/generic
+routing gaps retain their source reason codes while their executable form
+obligations are now attached. C-Gate paths have a deterministic per-axis
+contract inventory and a one-to-one obligation mapping, while the unresolved
+subaxes above, documentation disposition and deduplication, undocumented
+Toolkit branches and catalogue firmware profiles remain open. The legacy
+ledger still reports 18 implemented, 22 in progress and 2 pending rows, or
+42.86% of category labels. That value is explicitly marked as not being a
+functionality estimate.

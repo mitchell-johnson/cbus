@@ -126,10 +126,13 @@ class WorkflowAllocationTests(unittest.TestCase):
         forms, commands = allocation.allocate(
             surface, executable, dialog_map, command_map_doc, validated
         )
-        self.assertEqual(len(forms), 306)
-        self.assertEqual(sum(len(v) for v in forms.values()), 317)
+        self.assertEqual(len(forms), 383)
+        self.assertEqual(sum(len(v) for v in forms.values()), 394)
         self.assertEqual(set(commands), {row["class"] for row in command_map_doc["command_classes"]})
-        self.assertEqual(sum(len(v) for v in commands.values()), 346)
+        self.assertEqual(sum(len(v) for v in commands.values()), 352)
+        resources = allocation.resource_workflows(executable, command_map_doc, validated)
+        self.assertEqual(len(resources), 29)
+        self.assertEqual(sum(len(v) for v in resources.values()), 29)
         expected = {f"workflow:{row['id']}" for row in surface["workflow_families"]} | {
             "workflow:cgate-command-service"
         }
@@ -153,12 +156,12 @@ class WorkflowAllocationTests(unittest.TestCase):
         obligations = allocation.derived_obligations(
             surface, executable, dialog_map, command_map_doc, raw_recipe(), ledger=ledger
         )
-        self.assertEqual(len(obligations), 663)
+        self.assertEqual(len(obligations), 775)
         self.assertEqual(
             Counter(row["kind"] for row in obligations),
-            {"toolkit_dialog": 317, "toolkit_command": 346},
+            {"toolkit_dialog": 423, "toolkit_command": 352},
         )
-        self.assertEqual(len({row["id"] for row in obligations}), 663)
+        self.assertEqual(len({row["id"] for row in obligations}), 775)
         dimensions = {
             "nominal", "error", "invalid_input", "profile_variation",
             "original_differential", "physical", "persistence_recovery",
@@ -213,12 +216,21 @@ class WorkflowAllocationTests(unittest.TestCase):
         register = json.loads(
             (ROOT / "src/cbus_toolkit/parity-obligations.json").read_text(encoding="utf-8")
         )
-        self.assertEqual(len(register["obligations"]), 1153)
+        self.assertEqual(len(register["obligations"]), 1265)
         derived = [row for row in register["obligations"]
                    if row.get("kind") in {"toolkit_dialog", "toolkit_command"}]
-        self.assertEqual(len(derived), 663)
+        self.assertEqual(len(derived), 775)
         self.assertFalse(register["census_complete"])
-        self.assertEqual(register["denominator_version"], "provisional-2026-12-18.1")
+        self.assertEqual(register["denominator_version"], "provisional-2026-12-18.2")
+        self.assertEqual(
+            sum(item["disposition"] != "provisional_obligation"
+                and item["disposition"] != "pending_analysis"
+                for item in register["scope_items"]),
+            13304,
+        )
+        self.assertEqual(
+            sum(item["resolved"] for item in register["source_inventory"]), 8
+        )
         self.assertIn("workflow_allocation_recipe", register["source_digests"])
         self.assertIn("toolkit_command_class_map", register["source_digests"])
 

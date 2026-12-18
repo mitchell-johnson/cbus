@@ -382,16 +382,36 @@ class DialogMapTests(unittest.TestCase):
 
     def test_parity_register_routes_dialogs_through_the_map(self):
         register = json.loads(REGISTER_PATH.read_text(encoding="utf-8"))
+        command_map = json.loads(
+            (ROOT / "docs" / "toolkit-command-class-map.json").read_text(encoding="utf-8")
+        )
+        form_by_root = {
+            row["root_class"]: row["form_class"] for row in command_map["dialogs"]
+        }
+        derived_by_form = {}
+        for obligation in register["obligations"]:
+            if obligation.get("kind") != "toolkit_dialog":
+                continue
+            for ref in obligation["source_refs"]:
+                if ref.startswith("toolkit-command-class-map.json#"):
+                    derived_by_form.setdefault(ref.split("#", 1)[1], set()).add(
+                        obligation["id"]
+                    )
         document = committed()
         by_id = {row["dialog_id"]: row for row in document["dialogs"]}
         dialogs = [item for item in register["scope_items"] if item["kind"] == "dialog"]
         self.assertEqual(len(dialogs), 118)
         for item in dialogs:
             row = by_id[item["source_id"]]
+            expected = {f"ledger:{ledger_id}" for ledger_id in row["ledger_ids"]}
+            for root in row["dialog_form_classes"]:
+                form_class = form_by_root[root]
+                self.assertTrue(derived_by_form.get(form_class))
+                expected.update(derived_by_form[form_class])
             with self.subTest(item["source_id"]):
-                self.assertEqual(
-                    item["obligation_ids"], [f"ledger:{ledger_id}" for ledger_id in row["ledger_ids"]]
-                )
+                self.assertEqual(set(item["obligation_ids"]), expected)
+                self.assertEqual(item["obligation_ids"], sorted(expected))
+                self.assertEqual(item["disposition"], "functional_obligation")
                 self.assertEqual(item["dialog_map_status"], row["status"])
                 self.assertEqual(
                     item.get("dialog_map_unresolved", []),

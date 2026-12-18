@@ -169,6 +169,90 @@
       "workflow_id": "workflow:device_configuration",
       "pattern": "Dimmer|Relay|Key|Sensor|Thermostat|Input|Output|DALI|DMX|IOPE|SEN",
       "basis": "Device configuration and operation forms."
+    },
+    {
+      "id": "form-dynamic-label-utilities",
+      "workflow_id": "workflow:dynamic_labels",
+      "pattern": "^TImagesModule$|^TFlashCxImagesModule$|^TfrmBank(Switch)?Visualise$|^TfrmFlashObjectListSelect$",
+      "basis": "Dynamic-label image list, bank/bank-switch visualisation and flash object selection forms."
+    },
+    {
+      "id": "form-thermostat-trackbar",
+      "workflow_id": "workflow:thermostat_schedule",
+      "pattern": "^TFlashCxTemperatureTrackBar$",
+      "basis": "Thermostat temperature track-bar control."
+    },
+    {
+      "id": "form-timer-controls",
+      "workflow_id": "workflow:timers",
+      "pattern": "^TFlashCxTimeTrackBar$|^TfrmBlockTimePeriod$|^TfrmDelay$|^TfrmExpiryTime$",
+      "basis": "Timer/time-period and delay editor controls."
+    },
+    {
+      "id": "form-support-diagnostics",
+      "workflow_id": "workflow:diagnostics",
+      "pattern": "^TfrmAboutBox$|^TfrmHint$|^TfrmHintCollector$|^TfrmKipper(Main|Preferences|Splash)$|^TfrmProgressBar$|^TfrmShutdownConfirm$|^TfrmUnhandledException$",
+      "basis": "Toolkit support, progress, outage and diagnostic feedback forms."
+    },
+    {
+      "id": "form-cgate-site",
+      "workflow_id": "workflow:networks",
+      "pattern": "^TfrmAllCGateClients$|^TfrmCGateSite(Edit|Select)$",
+      "basis": "C-Gate client and site/interface selection forms."
+    },
+    {
+      "id": "form-topology-nodes",
+      "workflow_id": "workflow:topology",
+      "pattern": "^TfrmBaseNode(Dialog|ToolbarDialog)$",
+      "basis": "Topology base node and toolbar-node forms."
+    },
+    {
+      "id": "form-conversion-utilities",
+      "workflow_id": "workflow:conversion",
+      "pattern": "^TfrmCompatibleUnits$|^TfrmReset$",
+      "basis": "Compatible-unit selection and reset form."
+    },
+    {
+      "id": "form-hydra-reports",
+      "workflow_id": "workflow:reports",
+      "pattern": "^TfrmHydraWPFBase$",
+      "basis": "Hydra/WPF report/document base form."
+    },
+    {
+      "id": "form-commissioning-identity",
+      "workflow_id": "workflow:commissioning",
+      "pattern": "^TfrmGet(BridgeSerial|MultipleSerials|NewAddress)$|^TfrmLearn$",
+      "basis": "Commissioning serial, address and learn-mode forms."
+    },
+    {
+      "id": "form-unit-identity-transfer",
+      "workflow_id": "workflow:unit_database",
+      "pattern": "^TfrmGetTagName$|^TfrmSaveUnit$|^TfrmTransfer(QuickAllUnits|Units)$",
+      "basis": "Database unit tag, save and transfer forms."
+    },
+    {
+      "id": "form-remote-control",
+      "workflow_id": "workflow:controllers",
+      "pattern": "^TfrmRemoteControl$",
+      "basis": "Remote-control controller form."
+    },
+    {
+      "id": "form-project-urls",
+      "workflow_id": "workflow:projects",
+      "pattern": "^TfrmResolveURL$",
+      "basis": "Project URL resolution form."
+    },
+    {
+      "id": "form-device-parameter-editors",
+      "workflow_id": "workflow:device_configuration",
+      "pattern": "^Tfrm(BCNC4|BCProLightLevelRestore|BroadcastOnPowerup|BytecraftDIMChannel|CBusPriority|CBusUnitBase|DebounceDuration|Environment|LightLevelBankSwitch|LightLevelRestore8|LocalToggle|MinMaxThreshold|MulletBlockIncrement|MulletBlockRamp|MulletControlEnable|MultisensorRestore|NeoEnvironment|NeoLED|PowerSupply|RELDF1ChooseMaster|RELDF1EditThresholds|ShutterFailSafe|SurfaceMountLightLevelBankSwitch|SurfaceMountMultisensorRestore|TurnOnLevels|WRD4F1ChooseMaster|WRD4F1EditThresholds|WhiteBoxForm)$",
+      "basis": "Device parameter, threshold, restore, bank and controller configuration editors."
+    },
+    {
+      "id": "form-device-pc-editors",
+      "workflow_id": "workflow:device_configuration",
+      "pattern": "^TfrmPC_",
+      "basis": "PC/DALI/WHA A/GIM/RTDS device-parameter editor forms."
     }
   ],
   "caller_class_workflow_rules": [
@@ -287,6 +371,80 @@
       "workflow_id": "workflow:firmware",
       "pattern": "^CIS_TcgcGetDCPVersion$",
       "basis": "DCP/firmware version command used by firmware identification and read-only diagnostics."
+    }
+  ],
+  "resource_workflow_rules": [
+    {
+      "id": "resource-projects-shell",
+      "workflow_id": "workflow:projects",
+      "pattern": "^TdxBar(CustomCustomizationForm|CustomizationForm|ItemAddEditor|NameEd|SubMenuEditor)$|^TfrmConfirmProject$",
+      "basis": "Toolkit toolbar customization and project confirmation forms not linked to a command-class dialog."
+    },
+    {
+      "id": "resource-diagnostics",
+      "workflow_id": "workflow:diagnostics",
+      "pattern": "^TcxFilterDialog$|^TfKipperBaseGUI$|^TfmFilterControlDialog$|^TfrmModal(FoundationObject|ProgressDialog|ReportingProgress)$|^TTConsole$",
+      "basis": "Toolkit filter, progress, modal and console support forms."
+    },
+    {
+      "id": "resource-applications",
+      "workflow_id": "workflow:applications",
+      "pattern": "^TfrmAddGroupItems$",
+      "basis": "Add-group-items form."
+    },
+    {
+      "id": "resource-unit-transfer",
+      "workflow_id": "workflow:unit_database",
+      "pattern": "^TfrmChooseProgrammingTransfer$",
+      "basis": "Programming transfer selection form."
+    },
+    {
+      "id": "resource-topology-context",
+      "workflow_id": "workflow:topology",
+      "pattern": "^TfrmContextExplorer$",
+      "basis": "Context explorer topology form."
+    },
+    {
+      "id": "resource-reports-hydra",
+      "workflow_id": "workflow:reports",
+      "pattern": "^TfrmHydraExample$|^THydraDataModule$",
+      "basis": "Hydra report/document forms."
+    },
+    {
+      "id": "resource-dynamic-label-explorers",
+      "workflow_id": "workflow:dynamic_labels",
+      "pattern": "^TfrmLanguageTagDLTExplorer$|^TfrmSaveDLTLabels$",
+      "basis": "Dynamic-label language-tag explorer and save-labels form."
+    },
+    {
+      "id": "resource-network-selection",
+      "workflow_id": "workflow:networks",
+      "pattern": "^TfrmSelectNetwork$|^TLoginDialog$|^TPasswordDialog$",
+      "basis": "Network selection and C-Gate login/password forms."
+    },
+    {
+      "id": "resource-device-editors",
+      "workflow_id": "workflow:device_configuration",
+      "pattern": "^TfrmPC_DAL2BDaliMapping$|^TfrmTrackBar(AdvEdit|PercentageEdit)$",
+      "basis": "Device/DALI mapping and generic device track-bar editor forms."
+    },
+    {
+      "id": "resource-thermostat-trackbar",
+      "workflow_id": "workflow:thermostat_schedule",
+      "pattern": "^TfrmTrackBarTemperatureEdit$",
+      "basis": "Thermostat temperature track-bar editor form."
+    },
+    {
+      "id": "resource-timer-trackbar",
+      "workflow_id": "workflow:timers",
+      "pattern": "^TfrmTrackBarTimeEdit$",
+      "basis": "Timer time track-bar editor form."
+    },
+    {
+      "id": "resource-commissioning-mapping",
+      "workflow_id": "workflow:commissioning",
+      "pattern": "^TfrmUnitIDAreaFw2App2$",
+      "basis": "Unit ID/area/application mapping form."
     }
   ]
 }

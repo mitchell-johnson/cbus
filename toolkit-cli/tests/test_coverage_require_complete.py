@@ -146,7 +146,7 @@ class CoverageRequireCompleteTests(unittest.TestCase):
         )
         self.assertEqual(progress["work_items"]["closed"], [])
         self.assertEqual(progress["work_items"]["status"], {"P9.01": "receipt_unverified"})
-        self.assertEqual(progress["denominator"]["counts"]["obligations"], 1153)
+        self.assertEqual(progress["denominator"]["counts"]["obligations"], 1265)
         self.assertEqual(
             progress["denominator"]["version"], progress["denominator"]["history_versions"][-1]
         )

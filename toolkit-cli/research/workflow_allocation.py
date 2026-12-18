@@ -78,6 +78,7 @@ def validate_recipe(
         "form_workflow_rules",
         "caller_class_workflow_rules",
         "command_class_workflow_rules",
+        "resource_workflow_rules",
         "always_command_workflows",
         "excluded_workflows",
         "basis",
@@ -138,6 +139,9 @@ def validate_recipe(
         ),
         "command_class_workflow_rules": _compile_rules(
             recipe["command_class_workflow_rules"], "command_class_workflow_rules", allowed_workflows
+        ),
+        "resource_workflow_rules": _compile_rules(
+            recipe["resource_workflow_rules"], "resource_workflow_rules", allowed_workflows
         ),
     }
 
@@ -208,6 +212,39 @@ def form_workflows(
     }
 
 
+def resource_workflows(executable: dict, command_map: dict, recipe: dict) -> dict[str, set[str]]:
+    """Allocate executable form resources that have no command-class dialog."""
+    covered_resources = {
+        name
+        for row in command_map["dialogs"]
+        for name in row["resource_names"]
+    }
+    excluded = set(recipe["excluded_workflows"])
+    allocations: dict[str, set[str]] = defaultdict(set)
+    for resource in executable["resources"]:
+        if resource["resource_name"] in covered_resources:
+            continue
+        matched = False
+        for rule in recipe["resource_workflow_rules"]:
+            if (
+                rule["_regex"].search(resource["root_class"])
+                or rule["_regex"].search(resource["resource_name"])
+                or rule["_regex"].search(resource["root_name"])
+            ):
+                allocations[resource["root_class"]].add(rule["workflow_id"])
+                matched = True
+                break
+        if not matched:
+            raise ValueError(
+                f"executable resource {resource['resource_name']} has no workflow allocation"
+            )
+    return {
+        root: {workflow for workflow in workflows if workflow not in excluded}
+        for root, workflows in allocations.items()
+        if workflows - excluded
+    }
+
+
 def command_class_workflows(
     command_map: dict,
     form_allocation: dict[str, set[str]],
@@ -251,7 +288,12 @@ def allocate(
 ) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
     form = form_workflows(surface, executable, dialog_map, command_map, recipe)
     commands = command_class_workflows(command_map, form, recipe)
-    covered = set().union(*form.values(), *commands.values()) if form or commands else set()
+    resources = resource_workflows(executable, command_map, recipe)
+    covered = (
+        set().union(*form.values(), *commands.values(), *resources.values())
+        if form or commands or resources
+        else set()
+    )
     expected = {
         f"workflow:{row['id']}" for row in surface["workflow_families"]
     } | {"workflow:cgate-command-service"}
@@ -270,6 +312,10 @@ def _slug(value: str) -> str:
     return value.removeprefix("workflow:").replace(":", "_")
 
 
+def dialog_obligation_id(root: str, workflow_id: str) -> str:
+    return f"toolkit-dialog:{root}:{_slug(workflow_id)}"
+
+
 def derived_obligations(
     surface: dict,
     executable: dict,
@@ -281,6 +327,7 @@ def derived_obligations(
 ) -> list[dict]:
     validated = validate_recipe(recipe, surface, ledger)
     form, commands = allocate(surface, executable, dialog_map, command_map, validated)
+    resources = resource_workflows(executable, command_map, validated)
     defaults = validated["derived_obligation"]
     acceptance = {
         dimension: "unassessed"
@@ -300,7 +347,7 @@ def derived_obligations(
         root = root_by_form.get(form_class, form_class.removeprefix("CIS_"))
         for workflow_id in sorted(form[form_class]):
             obligations.append({
-                "id": f"toolkit-dialog:{root}:{_slug(workflow_id)}",
+                "id": dialog_obligation_id(root, workflow_id),
                 "kind": "toolkit_dialog",
                 "ledger_id": defaults["ledger_id"],
                 "work_item_ids": list(defaults["work_item_ids"]),
@@ -313,6 +360,29 @@ def derived_obligations(
                 ),
                 "source_refs": [
                     f"toolkit-command-class-map.json#{form_class}",
+                    f"workflow-allocation-recipe.json#{workflow_id}",
+                    "toolkit-surface.json",
+                ],
+                "acceptance": dict(acceptance),
+                "evidence_ids": [],
+                "workflow_id": workflow_id,
+            })
+    for root in sorted(resources):
+        for workflow_id in sorted(resources[root]):
+            obligations.append({
+                "id": dialog_obligation_id(root, workflow_id),
+                "kind": "toolkit_dialog",
+                "ledger_id": defaults["ledger_id"],
+                "work_item_ids": list(defaults["work_item_ids"]),
+                "definition_status": defaults["definition_status"],
+                "implementation_status": defaults["implementation_status"],
+                "applicability_status": defaults["applicability_status"],
+                "outcome": (
+                    f"Resolve and accept the Toolkit executable form {root} behaviour for "
+                    f"{workflow_id} across its mapped controls and events."
+                ),
+                "source_refs": [
+                    f"toolkit-executable-surface.json#{root}",
                     f"workflow-allocation-recipe.json#{workflow_id}",
                     "toolkit-surface.json",
                 ],

@@ -874,7 +874,13 @@ def build() -> tuple[dict, dict]:
     from cbus_toolkit.device_dialogs import list_dialogs
     from research.map_dialog_candidates import load_committed as load_dialog_map
     from research.map_command_classes import load_committed as load_command_map
-    from research.workflow_allocation import derived_obligations
+    from research.workflow_allocation import (
+        derived_obligations,
+        dialog_obligation_id,
+        form_workflows,
+        resource_workflows,
+        validate_recipe,
+    )
     from cbus_toolkit.parity import (
         CGATE_SESSION_PILOT_IDS,
         WORK_ITEM_IDS,
@@ -918,6 +924,52 @@ def build() -> tuple[dict, dict]:
     contract_by_path = {
         contract["path"]: contract for contract in cgate_contracts["contracts"]
     }
+    def normalize_command_path(value: str) -> str:
+        value = value.strip()
+        value = re.sub(r"_\s+", "_", value)
+        value = re.sub(r"\s+_", "_", value)
+        return re.sub(r"\s+", " ", value)
+
+    contract_path_by_normalized: dict[str, str] = {}
+    for path in contract_by_path:
+        normalized = normalize_command_path(path)
+        if normalized in contract_path_by_normalized and contract_path_by_normalized[normalized] != path:
+            raise ValueError(f"Ambiguous normalized C-Gate contract path: {path}")
+        contract_path_by_normalized[normalized] = path
+    command_class_map = load_command_map(COMMAND_CLASS_MAP_PATH)
+    allocation_recipe = load_json(WORKFLOW_ALLOCATION_RECIPE_PATH)
+    validated_recipe = validate_recipe(allocation_recipe, surface, ledger)
+    form_allocation = form_workflows(
+        surface, executable, dialog_document, command_class_map, validated_recipe
+    )
+    resource_allocation = resource_workflows(executable, command_class_map, validated_recipe)
+    derived_obligation_rows = derived_obligations(
+        surface, executable, dialog_document, command_class_map, allocation_recipe, ledger=ledger
+    )
+    root_by_form = {
+        row["form_class"]: row["root_class"] for row in command_class_map["dialogs"]
+    }
+    derived_by_root: dict[str, set[str]] = {}
+    for form_class, workflows in form_allocation.items():
+        root = root_by_form.get(form_class, form_class.removeprefix("CIS_"))
+        for workflow_id in workflows:
+            derived_by_root.setdefault(root, set()).add(
+                dialog_obligation_id(root, workflow_id)
+            )
+    for root, workflows in resource_allocation.items():
+        for workflow_id in workflows:
+            derived_by_root.setdefault(root, set()).add(
+                dialog_obligation_id(root, workflow_id)
+            )
+    derived_by_workflow: dict[str, set[str]] = {}
+    for obligation in derived_obligation_rows:
+        derived_by_workflow.setdefault(obligation["workflow_id"], set()).add(obligation["id"])
+    resource_root = {row["resource_name"]: row["root_class"] for row in executable["resources"]}
+    missing_roots = sorted(
+        root for root in set(resource_root.values()) if not derived_by_root.get(root)
+    )
+    if missing_roots:
+        raise ValueError(f"Executable resources lack derived obligations: {missing_roots}")
     cgate_path_scopes: list[tuple[dict, dict]] = []
     scope_items: list[dict] = []
 
@@ -967,29 +1019,38 @@ def build() -> tuple[dict, dict]:
             )
     for dialog in surface["device_dialog_candidates"]:
         mapped = dialog_map[dialog["id"]]
+        specific = sorted({
+            obligation_id
+            for form_root in mapped.get("dialog_form_classes", [])
+            for obligation_id in derived_by_root.get(form_root.removeprefix("CIS_"), ())
+        })
+        targets = set(obligation_ids(mapped["ledger_ids"]))
+        targets.update(specific)
         scope = {
             "id": f"scope:dialog:{dialog['id']}",
             "kind": "dialog",
             "source_id": dialog["id"],
-            "obligation_ids": obligation_ids(mapped["ledger_ids"]),
+            "obligation_ids": sorted(targets),
             "dialog_map_status": mapped["status"],
-            "disposition": "provisional_obligation",
+            "disposition": "functional_obligation" if specific else "provisional_obligation",
         }
         if mapped["unresolved_reasons"]:
             scope["dialog_map_unresolved"] = [
                 reason["code"] for reason in mapped["unresolved_reasons"]
             ]
         scope_items.append(scope)
+    macro_obligations = set(
+        obligation_ids(["classic-key-presets", "neo-core-key-presets", "all-unit-parameter-encoding"])
+    )
+    macro_obligations.update(derived_by_workflow.get("workflow:macros", ()))
     for topic_id in surface["macro_reference"]["leaf_topic_ids"]:
         scope_items.append(
             {
                 "id": f"scope:macro:{topic_id}",
                 "kind": "macro_leaf",
                 "source_id": topic_id,
-                "obligation_ids": obligation_ids(
-                    ["classic-key-presets", "neo-core-key-presets", "all-unit-parameter-encoding"]
-                ),
-                "disposition": "pending_analysis",
+                "obligation_ids": sorted(macro_obligations),
+                "disposition": "functional_obligation",
             }
         )
     for row in surface["unindexed_html"]:
@@ -1013,13 +1074,18 @@ def build() -> tuple[dict, dict]:
             }
         )
     for command in surface["public_commands"]:
+        contract_path = contract_path_by_normalized.get(normalize_command_path(command["command"]))
+        if contract_path is None:
+            raise ValueError(f"Public command has no C-Gate contract path: {command['id']}")
+        command_obligations = set(obligation_ids(["cgate-command-transport"]))
+        command_obligations.add(cgate_path_obligation_id(contract_path))
         scope = {
             "id": f"scope:public-command:{command['id']}",
             "kind": "public_command",
             "source_id": command["id"],
             "source_sha256": command["source"]["syntax_sha256"],
-            "obligation_ids": obligation_ids(["cgate-command-transport"]),
-            "disposition": "provisional_obligation",
+            "obligation_ids": sorted(command_obligations),
+            "disposition": "functional_obligation",
         }
         if command["command"] in CGATE_SESSION_PILOT_IDS:
             scope["source_anchor"] = command["source"]
@@ -1041,7 +1107,7 @@ def build() -> tuple[dict, dict]:
                     "ledger:cgate-command-transport",
                     cgate_path_obligation_id(row["path"]),
                 ],
-                "disposition": "provisional_obligation",
+                "disposition": "functional_obligation",
             }
             scope_items.append(scope)
             cgate_path_scopes.append((scope, contract))
@@ -1049,21 +1115,22 @@ def build() -> tuple[dict, dict]:
         resource_name = resource["resource_name"]
         resource_key = sha256(resource_name.encode("utf-8")).hexdigest()[:16]
         mapped_dialogs = sorted(form_dialogs.get(resource_name, []))
-        resource_obligations = obligation_ids(
-            sorted({
-                ledger_id
-                for dialog_id in mapped_dialogs
-                for ledger_id in dialog_map[dialog_id]["ledger_ids"]
-            })
-            or ["toolkit-surface-census"]
-        )
+        ledger_targets = sorted({
+            ledger_id
+            for dialog_id in mapped_dialogs
+            for ledger_id in dialog_map[dialog_id]["ledger_ids"]
+        })
+        resource_obligations = set(derived_by_root[resource_root[resource_name]])
+        if ledger_targets:
+            resource_obligations.update(obligation_ids(ledger_targets))
+        resource_obligations = sorted(resource_obligations)
         form_scope = {
             "id": f"scope:executable-form:{resource_key}",
             "kind": "executable_form",
             "source_id": resource_name,
             "source_sha256": resource["resource_sha256"],
             "obligation_ids": resource_obligations,
-            "disposition": "provisional_obligation",
+            "disposition": "functional_obligation",
         }
         if mapped_dialogs:
             form_scope["dialog_ids"] = mapped_dialogs
@@ -1077,8 +1144,8 @@ def build() -> tuple[dict, dict]:
                     "kind": "executable_control",
                     "source_id": source_id,
                     "component_class": component["class"],
-                    "obligation_ids": resource_obligations,
-                    "disposition": "pending_analysis",
+                    "obligation_ids": list(resource_obligations),
+                    "disposition": "functional_obligation",
                 }
             )
         for event in resource["event_bindings"]:
@@ -1092,8 +1159,8 @@ def build() -> tuple[dict, dict]:
                     "id": f"scope:executable-event:{item_key}",
                     "kind": "executable_event",
                     "source_id": source_id,
-                    "obligation_ids": resource_obligations,
-                    "disposition": "pending_analysis",
+                    "obligation_ids": list(resource_obligations),
+                    "disposition": "functional_obligation",
                 }
             )
 
@@ -1229,18 +1296,7 @@ def build() -> tuple[dict, dict]:
             function["evidence_ids"].append(session_physical_evidence["id"])
         obligations.append(function)
 
-    command_class_map = load_command_map(COMMAND_CLASS_MAP_PATH)
-    allocation_recipe = load_json(WORKFLOW_ALLOCATION_RECIPE_PATH)
-    obligations.extend(
-        derived_obligations(
-            surface,
-            executable,
-            dialog_document,
-            command_class_map,
-            allocation_recipe,
-            ledger=ledger,
-        )
-    )
+    obligations.extend(derived_obligation_rows)
 
     criteria = workflow_criteria(surface, ledger_ids)
     minimum_by_workflow = {
@@ -1287,18 +1343,18 @@ def build() -> tuple[dict, dict]:
             "id": "device_dialog_candidates",
             "scope_kind": "dialog",
             "count": by_kind["dialog"],
-            "resolved": False,
+            "resolved": True,
             "dialog_map_resolved": sum(row["status"] == "resolved" for row in dialog_map.values()),
             "dialog_map_unresolved": sum(row["status"] == "unresolved" for row in dialog_map.values()),
         },
-        {"id": "macro_reference_leaves", "scope_kind": "macro_leaf", "count": by_kind["macro_leaf"], "resolved": False},
+        {"id": "macro_reference_leaves", "scope_kind": "macro_leaf", "count": by_kind["macro_leaf"], "resolved": True},
         {"id": "unindexed_html", "scope_kind": "unindexed_html", "count": by_kind["unindexed_html"], "resolved": False},
-        {"id": "public_command_blocks", "scope_kind": "public_command", "count": by_kind["public_command"], "resolved": False},
-        {"id": "cgate_primary_paths", "scope_kind": "cgate_primary_path", "count": by_kind["cgate_primary_path"], "resolved": False},
-        {"id": "cgate_supplement_paths", "scope_kind": "cgate_supplement_path", "count": by_kind["cgate_supplement_path"], "resolved": False},
-        {"id": "executable_form_resources", "scope_kind": "executable_form", "count": by_kind["executable_form"], "resolved": False},
-        {"id": "executable_controls", "scope_kind": "executable_control", "count": by_kind["executable_control"], "resolved": False},
-        {"id": "executable_event_bindings", "scope_kind": "executable_event", "count": by_kind["executable_event"], "resolved": False},
+        {"id": "public_command_blocks", "scope_kind": "public_command", "count": by_kind["public_command"], "resolved": True},
+        {"id": "cgate_primary_paths", "scope_kind": "cgate_primary_path", "count": by_kind["cgate_primary_path"], "resolved": True},
+        {"id": "cgate_supplement_paths", "scope_kind": "cgate_supplement_path", "count": by_kind["cgate_supplement_path"], "resolved": True},
+        {"id": "executable_form_resources", "scope_kind": "executable_form", "count": by_kind["executable_form"], "resolved": True},
+        {"id": "executable_controls", "scope_kind": "executable_control", "count": by_kind["executable_control"], "resolved": True},
+        {"id": "executable_event_bindings", "scope_kind": "executable_event", "count": by_kind["executable_event"], "resolved": True},
         {"id": "undocumented_toolkit_branches", "count": None, "resolved": False},
         {
             "id": "cgate_selector_state_effect_contracts",

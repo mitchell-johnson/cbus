@@ -15,7 +15,7 @@
     "path": "/Volumes/external/cbus-toolkit-storage-20260915-v2/rust-target/debug/cmqttd",
     "sha256": "92de03bfd2a0d53e1abc0b4ca94b4a04ba063d5c280351f595e4aa0d078ecd67"
   },
-  "source_revision": "3969477e4eaef9ceecaf5381325a38ed6260b707",
+  "source_revision": "3b028ed1ce67388236d326f0e97daaf7950e2cdb",
   "source_fingerprint": {
     ".github/workflows/ci.yml": "cd900a1beb029b5152460e0f2c8523722650e37cfe164f305e57bccc00385d82",
     "docs/cmqttd-cgate.md": "3ff4074924c5bb4156e72a0da857a57d509ee55e3dd7223c898c8af0e7e833e3",
