@@ -172,7 +172,7 @@ class NativeDuplicateDiscoveryTests(unittest.TestCase):
                     if any("InterfaceState=running" in line for line in client.command("GET " + network + " InterfaceState").lines): break
                     time.sleep(.1)
                 else: self.fail("Native interface did not start")
-                self.assertEqual(networks.synchronize(network, fast=True).code, 200)
+                self.assertTrue(networks.synchronize(network, fast=True)["cgate_accepted"])
                 wire_start = len(sim.wire_log)
                 check = client.command("NET CHECKUNIT " + network + " 255")
                 self.assertEqual(check.lines, ("120 Duplicate units detected at address: 255",))

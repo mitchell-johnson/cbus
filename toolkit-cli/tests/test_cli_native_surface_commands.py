@@ -649,3 +649,213 @@ class NetworkProjectIdentityTests(ToolkitCommandFamilyTests):
                                        "//TEST/254", "TEST")
         self.assertEqual(sent, [b"[1] NET SET_PROJECT_IDENTIFY //TEST/254 TEST\r\n"])
         self.assertEqual(failure["reply_classification"], "unmodeled")
+
+
+class NetworkCommissioningReplyTests(ToolkitCommandFamilyTests):
+    """Toolkit's recovered NET SYNC/SYNCNEW/PINGU/CHECKUNIT/UNRAVEL checks (#166)."""
+
+    def test_network_sync_streams_recorded_rows_and_returns_receipt(self):
+        with peer([[b"[1] 120-Net Sync: started at Mon Sep 14 12:53:57 UTC 2026\r\n"
+                    b"[1] 120-Net Sync: MMI units at: 4, 16\r\n"
+                    b"[1] 120-Net Sync: Unit count: 2\r\n"
+                    b"[1] 120-Net Sync: Unit error count: 1\r\n"
+                    b"[1] 120-Net Sync: Units at: 4, 16\r\n"
+                    b"[1] 120-Net Sync: Unit errors at: 255\r\n"
+                    b"[1] 200 OK.\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "network", "sync", "//TEST/254", "--fast")
+        self.assertEqual(sent, [b"[1] NET SYNC //TEST/254 fast\r\n"])
+        self.assertEqual(result["operation"], "net-sync")
+        self.assertEqual(result["command"], "NET SYNC //TEST/254 fast")
+        self.assertEqual(result["response"], "200 OK.")
+        self.assertFalse(result["duplicate_reported"])
+        self.assertEqual(result["rows"][-1], "200 OK.")
+        self.assertTrue(result["cgate_accepted"])
+        self.assertFalse(result["device_effects_verified"])
+        self.assertFalse(result["automatic_replay"])
+        self.assertTrue(result["sent"])
+
+    def test_network_sync_unmodeled_or_refused_finish_fails_closed(self):
+        cases = (
+            (b"[1] 200 OK.\r\n", "unmodeled"),
+            (b"[1] 408 Operation failed: sync failed\r\n", "unrecorded"),
+        )
+        for reply, classification in cases:
+            with self.subTest(reply=reply), peer([[reply]]) as ((host, port), sent):
+                failure = self.cli_failure(host, port, "network", "sync",
+                                           "//TEST/254", "--fast")
+            self.assertEqual(sent, [b"[1] NET SYNC //TEST/254 fast\r\n"])
+            self.assertEqual(failure["reply_classification"], classification)
+            self.assertFalse(failure["cgate_accepted"])
+            self.assertFalse(failure["automatic_replay"])
+            self.assertTrue(failure["sent"])
+
+    def test_network_syncnew_accepts_recorded_303_finishes(self):
+        cases = (
+            (("--unit", "4"),
+             b"[1] 303 New Unit Found: address=4 type=KEYE1 version=2.5.00 "
+             b"serial=101136.1558\r\n",
+             b"[1] NET SYNCNEW //TEST/254 4\r\n"),
+            ((), b"[1] 303 Duplicate Units Found: address=7\r\n",
+             b"[1] NET SYNCNEW //TEST/254\r\n"),
+        )
+        for extra, reply, wire in cases:
+            with self.subTest(reply=reply), peer([[reply]]) as ((host, port), sent):
+                result = self.cli(host, port, "network", "sync-new",
+                                  "//TEST/254", *extra)
+            self.assertEqual(sent, [wire])
+            self.assertEqual(result["operation"], "net-syncnew")
+            self.assertTrue(result["cgate_accepted"])
+            self.assertFalse(result["device_effects_verified"])
+            self.assertFalse(result["automatic_replay"])
+
+    def test_network_syncnew_classifies_recorded_408_dispositions(self):
+        for fragment, disposition in (
+            ("No new units found", "finish"),
+            ("Unit at given address not found", "finish"),
+            ("Unit already in model", "finish"),
+            ("Duplicate units at address 7", "raise"),
+            ("Installation MMI failure:incomplete address coverage", "raise"),
+        ):
+            reply = ("[1] 408 Operation failed: " + fragment + "\r\n").encode()
+            with self.subTest(fragment=fragment), peer([[reply]]) as (
+                    (host, port), sent):
+                failure = self.cli_failure(host, port, "network", "sync-new",
+                                           "//TEST/254", "--unit", "4")
+            self.assertEqual(sent, [b"[1] NET SYNCNEW //TEST/254 4\r\n"])
+            self.assertFalse(failure["cgate_accepted"])
+            self.assertEqual(failure["reply_classification"], "recorded")
+            self.assertEqual(failure["toolkit_reply_disposition"], disposition)
+            self.assertFalse(failure["automatic_replay"])
+
+    def test_network_syncnew_unmodeled_finish_fails_closed(self):
+        with peer([[b"[1] 200 OK.\r\n"]]) as ((host, port), sent):
+            failure = self.cli_failure(host, port, "network", "sync-new",
+                                       "//TEST/254")
+        self.assertEqual(sent, [b"[1] NET SYNCNEW //TEST/254\r\n"])
+        self.assertFalse(failure["cgate_accepted"])
+        self.assertEqual(failure["reply_classification"], "unmodeled")
+
+    def test_network_pingu_accepts_exact_units_reply_and_empty_list(self):
+        cases = (
+            (b"[1] 302-Units=4, 16\r\n[1] 200 OK.\r\n", [4, 16]),
+            (b"[1] 302-Units=\r\n[1] 200 OK.\r\n", []),
+        )
+        for reply, addresses in cases:
+            with self.subTest(reply=reply), peer([[reply]]) as ((host, port), sent):
+                result = self.cli(host, port, "network", "discover", "//TEST/254")
+            self.assertEqual(sent, [b"[1] NET PINGU //TEST/254\r\n"])
+            self.assertEqual(result["operation"], "net-pingu")
+            self.assertEqual(result["addresses"], addresses)
+            self.assertEqual(result["response"], "200 OK.")
+            self.assertTrue(result["cgate_accepted"])
+            self.assertFalse(result["automatic_replay"])
+
+    def test_network_pingu_malformed_or_unmodeled_reply_fails_closed(self):
+        replies = (
+            b"[1] 302-Units=16, 4\r\n[1] 200 OK.\r\n",
+            b"[1] 302-Units=4, 4\r\n[1] 200 OK.\r\n",
+            b"[1] 302-Units=256\r\n[1] 200 OK.\r\n",
+            b"[1] 302-Units=04\r\n[1] 200 OK.\r\n",
+            b"[1] 302-Units=null\r\n[1] 200 OK.\r\n",
+            b"[1] 200 OK.\r\n",
+        )
+        for reply in replies:
+            with self.subTest(reply=reply), peer([[reply]]) as ((host, port), sent):
+                failure = self.cli_failure(host, port, "network", "discover",
+                                           "//TEST/254")
+            self.assertEqual(sent, [b"[1] NET PINGU //TEST/254\r\n"])
+            self.assertFalse(failure["cgate_accepted"])
+            self.assertEqual(failure["reply_classification"], "unmodeled")
+
+    def test_network_checkunit_accepts_native_and_mock_finish_shapes(self):
+        cases = (
+            (("--unit", "4", "--unit", "255"),
+             b"[1] 120-Single unit detected at address: 4\r\n"
+             b"[1] 120 Duplicate units detected at address: 255\r\n",
+             b"[1] NET CHECKUNIT //TEST/254 4,255\r\n",
+             [{"status": "Single unit detected", "address": 4},
+              {"status": "Duplicate units detected", "address": 255}]),
+            (("--unit", "4"),
+             b"[1] 120-Single unit detected at address: 4\r\n[1] 200 ok\r\n",
+             b"[1] NET CHECKUNIT //TEST/254 4\r\n",
+             [{"status": "Single unit detected", "address": 4}]),
+            ((), b"[1] 200 ok\r\n", b"[1] NET CHECKUNIT //TEST/254 *\r\n", []),
+        )
+        for extra, reply, wire, checks in cases:
+            with self.subTest(wire=wire), peer([[reply]]) as ((host, port), sent):
+                result = self.cli(host, port, "network", "check-units",
+                                  "//TEST/254", *extra)
+            self.assertEqual(sent, [wire])
+            self.assertEqual(result["operation"], "net-checkunit")
+            self.assertEqual(result["checks"], checks)
+            self.assertTrue(result["cgate_accepted"])
+            self.assertFalse(result["automatic_replay"])
+
+    def test_network_checkunit_unrecorded_rows_or_finish_fail_closed(self):
+        replies = (
+            b"[1] 120-Malformed vendor response\r\n[1] 200 ok\r\n",
+            b"[1] 120-Single unit detected at address: 04\r\n[1] 200 ok\r\n",
+            b"[1] 120-Single unit detected at address: 256\r\n[1] 200 ok\r\n",
+            b"[1] 200 unexpected\r\n",
+        )
+        for reply in replies:
+            with self.subTest(reply=reply), peer([[reply]]) as ((host, port), sent):
+                failure = self.cli_failure(host, port, "network", "check-units",
+                                           "//TEST/254", "--unit", "4")
+            self.assertEqual(sent, [b"[1] NET CHECKUNIT //TEST/254 4\r\n"])
+            self.assertFalse(failure["cgate_accepted"])
+            self.assertEqual(failure["reply_classification"], "unmodeled")
+
+    def test_network_unravel_accepts_progress_and_recorded_finishes(self):
+        cases = (
+            (("--match-database",),
+             b"[1] 120-Unravel: Complete.\r\n[1] 200 OK.\r\n",
+             b"[1] NET UNRAVEL //TEST/254 matchdb\r\n",
+             "net-unravel", "200 OK."),
+            (("--unit", "255"),
+             b"[1] 120-Unravel: Complete.\r\n[1] 200 OK.\r\n",
+             b"[1] NET UNRAVELUNIT //TEST/254 255\r\n",
+             "net-unravelunit", "200 OK."),
+            (("--unit", "255"), b"[1] 202 Done\r\n",
+             b"[1] NET UNRAVELUNIT //TEST/254 255\r\n",
+             "net-unravelunit", "202 Done"),
+        )
+        for extra, reply, wire, operation, response in cases:
+            with self.subTest(wire=wire, response=response), peer([[reply]]) as (
+                    (host, port), sent):
+                result = self.cli(host, port, "network", "unravel",
+                                  "//TEST/254", *extra)
+            self.assertEqual(sent, [wire])
+            self.assertEqual(result["operation"], operation)
+            self.assertEqual(result["response"], response)
+            self.assertTrue(result["cgate_accepted"])
+            self.assertFalse(result["automatic_replay"])
+
+    def test_network_unravel_classifies_recorded_mmi_errors(self):
+        for fragment in (
+            "(Not enough lines of MMI response)",
+            "(Incomplete MMI results",
+            "FAILED: another operation in progress",
+        ):
+            reply = ("[1] 408 Operation failed: " + fragment + "\r\n").encode()
+            with self.subTest(fragment=fragment), peer([[reply]]) as (
+                    (host, port), sent):
+                failure = self.cli_failure(host, port, "network", "unravel",
+                                           "//TEST/254")
+            self.assertEqual(sent, [b"[1] NET UNRAVEL //TEST/254\r\n"])
+            self.assertFalse(failure["cgate_accepted"])
+            self.assertEqual(failure["reply_classification"], "recorded")
+
+    def test_network_unravel_unmodeled_finish_fails_closed(self):
+        cases = (
+            (("--unit", "255"), b"[1] 200 unexpected\r\n"),
+            ((), b"[1] 202 Done\r\n"),
+        )
+        for extra, reply in cases:
+            with self.subTest(extra=extra, reply=reply), peer([[reply]]) as (
+                    (host, port), sent):
+                failure = self.cli_failure(host, port, "network", "unravel",
+                                           "//TEST/254", *extra)
+            self.assertFalse(failure["cgate_accepted"])
+            self.assertEqual(failure["reply_classification"], "unmodeled")
+            self.assertTrue(sent)

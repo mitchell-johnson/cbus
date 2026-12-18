@@ -296,7 +296,7 @@ class NativePCISerialCollectorTests(unittest.TestCase):
                         if any("InterfaceState=running" in line for line in client.command("GET "+network+" InterfaceState").lines):break
                         time.sleep(.1)
                     else:self.fail("Native interface did not start")
-                    self.assertEqual(networks.synchronize(network,fast=True).code,200)
+                    self.assertTrue(networks.synchronize(network,fast=True)["cgate_accepted"])
                     networks.wait_ready(network, timeout=30)
                     # Startup reloads native settings; enforce and observe the
                     # requested value after the interface has become ready.

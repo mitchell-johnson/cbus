@@ -168,10 +168,18 @@ def _family_receipt():
             "project_save_verified": False}
 
 
+def _reply_lines(response):
+    lines = list(getattr(response, "lines", ())) if response is not None else []
+    if response is not None and response.final not in lines:
+        lines.append(response.final)
+    return lines
+
+
 def _family_refused(operation, command, response, fragments=()):
     """Fail on a complete server error reply using the recorded NetTextFamily fragments."""
     final = response.final if response is not None else ""
-    matched = any(fragment in final for fragment in fragments)
+    matched = any(fragment in line for line in _reply_lines(response)
+                  for fragment in fragments)
     line = f"C-Gate refused {operation}: {final}"
     line += " (recorded native error)" if matched else "  reply classification: unrecorded"
     raise NativeCommandError(line, {
@@ -211,6 +219,71 @@ def _family_unmodeled(operation, command, reply_text):
             **_family_receipt(), "operation": operation, "command": command,
             "cgate_accepted": False, "reply_classification": "unmodeled",
         })
+
+
+_SYNCNEW_FINISH_FRAGMENTS = (
+    "No new units found",
+    "Unit at given address not found",
+    "Unit already in model",
+)
+_SYNCNEW_RAISE_FRAGMENTS = (
+    "Duplicate units at address",
+    "Installation MMI failure",
+)
+_UNRAVEL_ERROR_FRAGMENTS = (
+    "(Not enough lines of MMI response)",
+    "(Incomplete MMI results",
+    "FAILED: another operation in progress",
+)
+_CHECKUNIT_STATUSES = (
+    "Single unit detected",
+    "Single unit with error detected",
+    "Duplicate units detected",
+    "One or more units detected",
+    "One or more units with error detected",
+    "No units detected",
+)
+_CHECKUNIT_PATTERN = re.compile(
+    r"120[- ](" + "|".join(map(re.escape, _CHECKUNIT_STATUSES))
+    + r") at address: ([0-9]{1,3})"
+)
+
+
+def _accepted_family_receipt(operation, command, response, *, rows=None, **extra):
+    receipt = _family_receipt()
+    receipt.update({
+        "operation": operation, "command": command,
+        "cgate_accepted": True, "response": response.final,
+    })
+    if rows is not None:
+        receipt["rows"] = list(rows)
+    receipt.update(extra)
+    return receipt
+
+
+def _syncnew_refused(operation, command, response):
+    lines = _reply_lines(response)
+    disposition = None
+    for line in lines:
+        if "408 Operation failed:" not in line:
+            continue
+        if any(fragment in line for fragment in _SYNCNEW_FINISH_FRAGMENTS):
+            disposition = "finish"
+            break
+        if any(fragment in line for fragment in _SYNCNEW_RAISE_FRAGMENTS):
+            disposition = "raise"
+            break
+    final = response.final if response is not None else ""
+    line = f"C-Gate refused {operation}: {final}"
+    line += " (recorded native error)" if disposition else "  reply classification: unrecorded"
+    details = {
+        **_family_receipt(), "operation": operation, "command": command,
+        "cgate_accepted": False, "response": final,
+        "reply_classification": "recorded" if disposition else "unrecorded",
+    }
+    if disposition:
+        details["toolkit_reply_disposition"] = disposition
+    raise NativeCommandError(line, details) from None
 
 
 def _project_identity(value):
@@ -285,13 +358,78 @@ class NativeNetworks:
         command = f"NET SYNC {_token(address)}" + (" fast" if fast else "")
         if retries is not None:
             command += " " + _address(retries)
-        return self.client.command(command)
+        operation = "net-sync"
+        try:
+            response = self.client.command(command)
+        except CGateError as error:
+            _family_refused(operation, command, error.response)
+        except RuntimeError as error:
+            _family_transport_refusal(operation, command, error)
+        rows = list(response.lines)
+        progress = rows[:-1]
+        required = (
+            any("120-Net Sync: started at" in row for row in progress)
+            and any("Unit error count: " in row for row in progress)
+            and any("Unit errors at: " in row for row in progress)
+            and any(row.startswith("120-") and "units at" in row.lower()
+                    for row in progress)
+        )
+        if (response.status == 200
+                and response.final in ("200 OK.", "200 OK")
+                and all(row.startswith("120-") for row in progress)
+                and required):
+            return _accepted_family_receipt(
+                operation, command, response, rows=rows,
+                duplicate_reported=any("DUPLICATE" in row for row in rows),
+            )
+        _family_unmodeled(operation, command, response.final)
 
     def sync_new(self, address, unit=None):
-        return self.client.command(f"NET SYNCNEW {_token(address)}" + (" " + _address(unit) if unit is not None else ""))
+        command = (
+            f"NET SYNCNEW {_token(address)}"
+            + (" " + _address(unit) if unit is not None else "")
+        )
+        operation = "net-syncnew"
+        try:
+            response = self.client.command(command)
+        except CGateError as error:
+            _syncnew_refused(operation, command, error.response)
+        except RuntimeError as error:
+            _family_transport_refusal(operation, command, error)
+        rows = list(response.lines)
+        if (response.status == 303
+                and ("New Unit Found" in response.final
+                     or "303 Duplicate Units Found" in response.final)):
+            return _accepted_family_receipt(operation, command, response, rows=rows)
+        _family_unmodeled(operation, command, response.final)
 
     def discover(self, address):
-        return self.client.command(f"NET PINGU {_token(address)}")
+        command = f"NET PINGU {_token(address)}"
+        operation = "net-pingu"
+        try:
+            response = self.client.command(command)
+        except CGateError as error:
+            _family_refused(operation, command, error.response)
+        except RuntimeError as error:
+            _family_transport_refusal(operation, command, error)
+        rows = list(response.lines)
+        addresses = None
+        if (response.status == 200 and response.final == "200 OK."
+                and len(rows) == 2):
+            match = re.fullmatch(
+                r"302-Units=([0-9]{1,3}(?:, [0-9]{1,3})*)?", rows[0])
+            if match is not None:
+                tokens = match[1].split(", ") if match[1] else []
+                addresses = [int(token) for token in tokens]
+                if (any(address > 255 or token != str(address)
+                        for token, address in zip(tokens, addresses))
+                        or addresses != sorted(set(addresses))):
+                    addresses = None
+        if addresses is not None:
+            return _accepted_family_receipt(
+                operation, command, response, rows=rows, addresses=addresses,
+            )
+        _family_unmodeled(operation, command, response.final)
 
     def _network_management(self, *, operation, network, carrier_application,
                             selector, target, mode, command):
@@ -384,7 +522,41 @@ class NativeNetworks:
         )
 
     def check_units(self, address, units=None):
-        return self.client.command(f"NET CHECKUNIT {_token(address)} {_units(units)}")
+        command = f"NET CHECKUNIT {_token(address)} {_units(units)}"
+        operation = "net-checkunit"
+        try:
+            response = self.client.command(command)
+        except CGateError as error:
+            _family_refused(operation, command, error.response)
+        except RuntimeError as error:
+            _family_transport_refusal(operation, command, error)
+        rows = list(response.lines)
+        final_is_120 = (
+            response.status == 120
+            and len(rows) >= 1
+            and _CHECKUNIT_PATTERN.fullmatch(rows[-1]) is not None
+        )
+        if response.status == 200 and response.final.lower() in ("200 ok", "200 ok."):
+            data_rows = rows[:-1]
+            if any(not row.startswith("120-") for row in data_rows):
+                _family_unmodeled(operation, command, response.final)
+        elif final_is_120:
+            data_rows = rows
+        else:
+            _family_unmodeled(operation, command, response.final)
+        checks = []
+        for row in data_rows:
+            match = _CHECKUNIT_PATTERN.fullmatch(row)
+            if match is None:
+                _family_unmodeled(operation, command, response.final)
+            address_text = match[2]
+            address_number = int(address_text)
+            if address_text != str(address_number) or address_number > 255:
+                _family_unmodeled(operation, command, response.final)
+            checks.append({"status": match[1], "address": address_number})
+        return _accepted_family_receipt(
+            operation, command, response, rows=rows, checks=checks,
+        )
 
     def flush(self, address):
         """Toolkit's `net flush <n>` with the recovered NetTextFamily checks.
@@ -434,10 +606,34 @@ class NativeNetworks:
         _family_unmodeled(operation, command, response.final)
 
     def unravel(self, address, *, units=None, match_database=False):
-        command = f"NET {'UNRAVEL' if units is None else 'UNRAVELUNIT'} {_token(address)}"
-        if units is not None:
-            command += " " + _units(units)
-        return self.client.command(command + (" matchdb" if match_database else ""))
+        if units is None:
+            command = f"NET UNRAVEL {_token(address)}"
+            operation = "net-unravel"
+        else:
+            command = f"NET UNRAVELUNIT {_token(address)} {_units(units)}"
+            operation = "net-unravelunit"
+        if match_database:
+            command += " matchdb"
+        try:
+            response = self.client.command(command)
+        except CGateError as error:
+            _family_refused(
+                operation, command, error.response, _UNRAVEL_ERROR_FRAGMENTS,
+            )
+        except RuntimeError as error:
+            _family_transport_refusal(operation, command, error)
+        rows = list(response.lines)
+        progress = rows[:-1]
+        valid_final = response.final in ("200 OK.", "200 OK") or (
+            units is not None and response.final == "202 Done"
+        )
+        if (valid_final
+                and response.status in ((200, 202) if units is not None else (200,))
+                and all(row.startswith("120-") for row in progress)):
+            return _accepted_family_receipt(
+                operation, command, response, rows=rows,
+            )
+        _family_unmodeled(operation, command, response.final)
 
     def clocks(self, address, target=None, *, recover=False):
         if not isinstance(recover, bool):

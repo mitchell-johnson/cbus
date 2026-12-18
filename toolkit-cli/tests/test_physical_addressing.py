@@ -420,7 +420,7 @@ class NativePhysicalAddressingTests(unittest.TestCase):
                                 time.sleep(0.05)
                             # Reopening an existing model retains its next-sync
                             # schedule. Explicitly observe the restarted bus.
-                            self.assertEqual(networks.synchronize(network, fast=True).code, 200)
+                            self.assertTrue(networks.synchronize(network, fast=True)["cgate_accepted"])
                             networks.wait_ready(network, timeout=25)
                             inventory = NativeSerials(client).cached(network)
                             self.assertEqual([(u.address, u.serial) for u in inventory.identities if u.unit_type == "KEYE1"], [(6, "101136.1558")])
