@@ -73,6 +73,33 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
             self.assertEqual(failure["type"], "RuntimeError")
             self.assertIn("unmodeled", failure["error"])
 
+    # -- ramp group / trigger event reply checks --------------------------------
+
+    def test_ramp_group_accepts_200_and_records_command(self):
+        with peer([[b"[1] 200 OK.\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "ramp", "//TEST/254/56/1", "127", "--seconds", "4")
+        self.assertEqual(sent, [b"[1] RAMP //TEST/254/56/1 127 4\r\n"])
+        self.assertEqual(result["status"], 200)
+        self.assertEqual(result["final"], "200 OK.")
+
+    def test_ramp_group_classifies_the_recorded_refusal_text(self):
+        with peer([[b"[1] 408 Group light level cannot be changed\r\n"]]) as ((host, port), sent):
+            failure = self.cli_failure(host, port, "ramp", "//TEST/254/56/1", "127")
+        self.assertEqual(sent, [b"[1] RAMP //TEST/254/56/1 127 0\r\n"])
+        self.assertEqual(failure["reply_classification"], "recorded")
+
+    def test_ramp_group_unrecorded_finish_fails_closed(self):
+        with peer([[b"[1] 201 Created\r\n"]]) as ((host, port), sent):
+            failure = self.cli_failure(host, port, "ramp", "//TEST/254/56/1", "127")
+        self.assertEqual(sent, [b"[1] RAMP //TEST/254/56/1 127 0\r\n"])
+        self.assertEqual(failure["reply_classification"], "unmodeled")
+
+    def test_trigger_event_requires_recorded_200_ok_text(self):
+        with peer([[b"[1] 200 Maybe\r\n"]]) as ((host, port), sent):
+            failure = self.cli_failure(host, port, "trigger", "event", "//TEST/254/202/1", "1")
+        self.assertEqual(sent, [b"[1] TRIGGER EVENT //TEST/254/202/1 1\r\n"])
+        self.assertIn("did not complete", failure["error"])
+
     # -- config obget / obset ---------------------------------------------------
 
     def test_config_obget_streams_rows_and_finishes_on_303(self):

@@ -564,6 +564,23 @@ def _transform_reply_problem(response):
     return None
 
 
+def ramp_group(client, address, level, seconds):
+    """Toolkit's `RAMP <group> <level> <seconds>` RampGroup reply check (issue #168)."""
+    command = f"RAMP {_token(address, 'group address')} {level} {seconds}"
+    operation = "ramp-group"
+    try:
+        response = client.command(command)
+    except CGateError as error:
+        _refused(operation, command, error.response,
+                 fragments=("Group light level cannot be changed",))
+    except RuntimeError as error:
+        _transport_refusal(operation, command, error)
+    if (response.status == 200
+            and "Group light level cannot be changed" not in response.final):
+        return response
+    _unmodeled(operation, command, response.final)
+
+
 def transform_migrate_sql(client, name):
     """Run Toolkit's recovered `TRANSFORM MIGRATE_SQL <project>` (issue #160).
 

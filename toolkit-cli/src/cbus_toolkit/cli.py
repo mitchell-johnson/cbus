@@ -3357,6 +3357,9 @@ def _cgate(args):
                 return getattr(trigger, args.remote_action)(args.address), 0
             if response.code != 200:
                 raise RuntimeError("Trigger command did not complete: " + response.final)
+            if (args.remote_action == "event"
+                    and not response.final.upper().startswith("200 OK")):
+                raise RuntimeError("Trigger event did not complete: " + response.final)
             return {"queued": True, "device_verified": False, "response": response}, 0
         if args.action == "events":
             from .application_events import LightingEventFilter, project_lighting_event
@@ -3483,6 +3486,9 @@ def _cgate(args):
             backup = None if args.no_backup else args.backup_project or "B" + uuid.uuid4().hex[:7].upper()
             result = manager.import_document(args.project, args.file.read_text(encoding="utf-8"), backup_project=backup)
             return result, int(not result["complete"])
+        if args.action == "ramp":
+            from .native_commands import ramp_group
+            return ramp_group(client, args.address, args.level, args.seconds), 0
         results = []
         for command in commands:
             try:
