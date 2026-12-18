@@ -118,7 +118,7 @@ class ActivationCLITests(unittest.TestCase):
                 result = self.cli(*args, 'edlt-activation', '--no-first-open', '--wake-mode', 'wake-unit', '--activation-page', 'last-active')
                 self.assertEqual([int(result['parameters'][name], 0) for name in FIELDS], [1, 7, 42, 0, 0])
                 self.cli(*args, 'edlt-standby', '--no-first-open', '--no-enabled')
-                result = self.cli(*args, 'edlt-activation')
+                result = self.cli(*args, 'edlt-activation', '--no-first-open')
                 self.assertFalse(result['activation_controls_enabled'])
                 self.assertEqual([int(result['parameters'][name], 0) for name in FIELDS], [1, 7, 42, 0, 0])
                 self.assertIn('Standby', self.cli(*args, 'edlt-activation', '--no-first-open', '--wake-mode', 'primary-event', status=1)['error'])
