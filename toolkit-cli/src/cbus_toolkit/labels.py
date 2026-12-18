@@ -215,9 +215,10 @@ class NativeLabelCache:
             "" if key is None else f" {key}"
         )
         response = self.client.command(command)
-        if getattr(response, "status", None) != 200:
-            final = getattr(response, "final", str(response))
-            raise RuntimeError("C-Gate did not accept the label cache clear: " + final)
+        final = getattr(response, "final", "")
+        if (getattr(response, "status", None) != 200
+                or not isinstance(final, str) or not final.startswith("200 OK")):
+            raise RuntimeError("C-Gate did not accept the label cache clear: " + str(final))
         return {
             "application": application,
             "unit": unit,

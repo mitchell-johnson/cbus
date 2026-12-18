@@ -62,6 +62,13 @@ def _byte(value):
     return result
 
 
+def _kfi_value(value):
+    result = _number(value)
+    if not 0 <= result <= 15:
+        raise argparse.ArgumentTypeError("KFI value must be in 0..15")
+    return result
+
+
 def _non_ff_byte(value):
     result = _byte(value)
     if result == 255:
@@ -1755,6 +1762,13 @@ def build_parser():
     p.add_argument("address")
     p.add_argument("group", type=_byte)
     p = labelops.add_parser(
+        "kfiset",
+        help="Write eight native LABEL KFISET values with the recovered checks",
+    )
+    p.add_argument("address")
+    p.add_argument("unit", type=_byte)
+    p.add_argument("values", nargs=8, type=_kfi_value)
+    p = labelops.add_parser(
         "cache-clear",
         help="Request native LABEL CLEAR for every cached key or one key; erasure is not verified",
     )
@@ -3154,6 +3168,9 @@ def _cgate(args):
             if args.remote_action == "kfiget":
                 from .native_commands import label_kfiget
                 return label_kfiget(client, args.address, args.group), 0
+            if args.remote_action == "kfiset":
+                from .native_commands import label_kfiset
+                return label_kfiset(client, args.address, args.unit, args.values), 0
             if args.remote_action == "cache-clear":
                 from .labels import NativeLabelCache
                 return NativeLabelCache(client).clear(

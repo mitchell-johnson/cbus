@@ -180,6 +180,37 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
         self.assertEqual(sent, [b"[1] label kfiget //TEST/254/56 8\r\n"])
         self.assertEqual(failure["reply_classification"], "unmodeled")
 
+    # -- label kfiset -----------------------------------------------------------
+
+    def test_label_kfiset_writes_eight_values_and_accepts_200_ok(self):
+        with peer([[b"[1] 200 OK\r\n"]]) as ((host, port), sent):
+            result = self.cli(
+                host, port, "label", "kfiset", "//TEST/254/56", "5",
+                "0", "1", "2", "3", "4", "5", "6", "7",
+            )
+        self.assertEqual(sent, [b"[1] label kfiset //TEST/254/56 5 0 1 2 3 4 5 6 7\r\n"])
+        self.assertEqual(result["operation"], "label-kfiset")
+        self.assertTrue(result["cgate_accepted"])
+        self.assertEqual(result["response"], "200 OK")
+
+    def test_label_kfiset_rejects_invalid_unit_or_values_before_connect(self):
+        for arguments in (
+            ("//TEST/254/56", "256", *["0"] * 8),
+            ("//TEST/254/56", "5", "16", *["0"] * 7),
+            ("//TEST/254/56", "5", *["0"] * 7),
+        ):
+            with self.subTest(arguments=arguments):
+                self.cli_argparse_failure("label", "kfiset", *arguments)
+
+    def test_label_kfiset_unrecorded_completion_fails_closed(self):
+        with peer([[b"[1] 201 Created\r\n"]]) as ((host, port), sent):
+            failure = self.cli_failure(
+                host, port, "label", "kfiset", "//TEST/254/56", "5",
+                "0", "1", "2", "3", "4", "5", "6", "7",
+            )
+        self.assertEqual(sent, [b"[1] label kfiset //TEST/254/56 5 0 1 2 3 4 5 6 7\r\n"])
+        self.assertEqual(failure["reply_classification"], "unmodeled")
+
     # -- port probe / cniscan ---------------------------------------------------
 
     def test_port_probe_sends_recovered_text_and_accepts_230_ok(self):

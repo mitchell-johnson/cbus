@@ -215,6 +215,38 @@ def label_kfiget(client, address, group):
     _unmodeled(operation, command, response.final)
 
 
+def label_kfiset(client, address, unit, values):
+    """Write Toolkit's recovered `LABEL KFISET` eight KFI values (issue #169).
+
+    The maintained native service accepts an application path, a unit id and
+    exactly eight 0..15 values. The recovered OKSuccessClasses client accepts
+    the recorded `200 OK` completion and ignores progress text; every other
+    completion fails closed without replay.
+    """
+    if isinstance(unit, bool) or not isinstance(unit, int) or not 0 <= unit <= 255:
+        raise ValueError("KFI unit must be an integer in 0..255")
+    values = tuple(values)
+    if len(values) != 8 or any(
+            isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 15
+            for value in values):
+        raise ValueError("KFI set requires exactly eight integer values in 0..15")
+    command = (f"label kfiset {_token(address, 'label address')} {unit} "
+               + " ".join(map(str, values)))
+    operation = "label-kfiset"
+    try:
+        response = client.command(command)
+    except CGateError as error:
+        _refused(operation, command, error.response)
+    except RuntimeError as error:
+        _transport_refusal(operation, command, error)
+    if response.status == 200 and response.final.startswith("200 OK"):
+        return {"operation": operation, "command": command, "sent": True,
+                "cgate_accepted": True, "rows": list(response.lines),
+                "response": response.final, "automatic_replay": False,
+                "device_effects_verified": False}
+    _unmodeled(operation, command, response.final)
+
+
 def port_list(client):
     """Toolkit's `port list` — 125 rows, a `125 ` row finishes (issue #161).
 

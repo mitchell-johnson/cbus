@@ -162,11 +162,12 @@ class LabelTests(unittest.TestCase):
         self.assertEqual(client.commands, [])
 
     def test_native_cache_clear_requires_exact_native_acceptance_without_retry(self):
-        response = CGateResponse(("300 Pending",), "300 Pending", 300)
-        client = Client(response)
-        with self.assertRaisesRegex(RuntimeError, "did not accept"):
-            NativeLabelCache(client).clear("//TEST/254/95", 5, key=1)
-        self.assertEqual(client.commands, ["LABEL CLEAR //TEST/254/95 5 1"])
+        for response in (CGateResponse(("300 Pending",), "300 Pending", 300),
+                         CGateResponse(("200 Accepted",), "200 Accepted", 200)):
+            client = Client(response)
+            with self.assertRaisesRegex(RuntimeError, "did not accept"):
+                NativeLabelCache(client).clear("//TEST/254/95", 5, key=1)
+            self.assertEqual(client.commands, ["LABEL CLEAR //TEST/254/95 5 1"])
 
 
 @unittest.skipUnless(os.environ.get('CBUS_CGATE_TEST_HOST'), 'Set CBUS_CGATE_TEST_HOST for disposable native label acceptance')
