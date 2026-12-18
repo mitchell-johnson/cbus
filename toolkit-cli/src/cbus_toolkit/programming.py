@@ -100,6 +100,13 @@ _PP_COMMAND_TIMEOUTS = {
     ("PP", "GET_UNIT_SPEC"): 15.0,
 }
 
+# Recovered managed programming reply checks (issue #167). Unlisted PP
+# commands keep their existing generic handling.
+_PP_SUCCESS_200 = {
+    ("PP", "LOCK"), ("PP", "START"), ("PP", "END"), ("PP", "UNLOCK"),
+    ("PP", "CANCEL_LOCK"), ("PP", "SAVE"), ("PP", "SAVE_TO_SOURCE"),
+}
+
 
 def _rows(reply: Any) -> list[tuple[int, str]]:
     """Accept CGateReply lines and simple string-based transports for embedding."""
@@ -138,6 +145,48 @@ def xml_text(reply: Any) -> str:
     return "\n".join(lines)
 
 
+def _reply_final(reply: Any, rows: list[tuple[int, str]]) -> str:
+    final = getattr(reply, "final", None)
+    if isinstance(final, str):
+        return final
+    lines = getattr(reply, "lines", None)
+    if lines is None and isinstance(reply, str):
+        lines = reply.splitlines()
+    if lines:
+        last = lines[-1]
+        if isinstance(last, str):
+            return last
+    if rows:
+        return f"{rows[-1][0]} {rows[-1][1]}"
+    return ""
+
+
+def _validate_managed_pp_reply(head: list[str], reply: Any,
+                               rows: list[tuple[int, str]], code: int) -> None:
+    final = _reply_final(reply, rows)
+    key = tuple(head)
+    if key in _PP_SUCCESS_200:
+        if code != 200:
+            raise ProgrammingError(
+                f"Managed {key[1]} reply status {code} is not the recorded 200: {final}")
+        return
+    if key == ("PP", "LOAD_FROM_FILE"):
+        if code != 200 or not final.upper().startswith("200 OK"):
+            raise ProgrammingError(
+                f"Managed PP LOAD_FROM_FILE did not finish 200 OK: {final}")
+        return
+    if key == ("PP", "LIST_LOCK"):
+        if code == 121 or (code == 122 and "no open locks" in final.lower()):
+            return
+        raise ProgrammingError(
+            f"Managed PP LIST_LOCK did not return 121 rows: {final}")
+    if key == ("PP", "UNITS"):
+        if code == 121 or (code == 122 and "no open sessions" in final.lower()):
+            return
+        raise ProgrammingError(
+            f"Managed PP UNITS did not return 121 rows: {final}")
+
+
 class Programmer:
     def __init__(self, client: CommandClient) -> None:
         self.client = client
@@ -150,9 +199,33 @@ class Programmer:
         return self.client.command(command)
 
     def _run(self, command: str) -> Any:
-        reply = self._command(command)
-        rows = _rows(reply)
         head = command.split()[:2]
+        from .cgate import CGateError
+        try:
+            reply = self._command(command)
+        except CGateError as error:
+            final = error.response.final
+            status = error.response.status
+            recorded = (
+                (head == ["PP", "LOCK"]
+                 and (status == 425 or "Lock failed" in final))
+                or (head == ["PP", "UNLOCK"]
+                    and (status == 426 or "Unlock failed" in final))
+            )
+            if not hasattr(error, "details"):
+                error.details = {
+                    "operation": "managed-pp", "command": command,
+                    "sent": True, "automatic_replay": False,
+                    "cgate_accepted": False, "device_effects_verified": False,
+                    "response": final,
+                    "reply_classification": "recorded" if recorded else "unrecorded",
+                    "matched_recorded_fragments": recorded,
+                }
+            raise
+        rows = _rows(reply)
+        code = getattr(reply, "code", None)
+        if isinstance(code, bool) or not isinstance(code, int):
+            code = rows[-1][0] if rows else 200
         # Native PP LOAD can report range resets as continued 462 rows and
         # still finish with 200 OK. Managed PPGet/PPQuickGet accept continued
         # 462 advisory rows while finishing on 315 (issue #167). Keep those
@@ -161,13 +234,13 @@ class Programmer:
             head == ["PP", "LOAD"]
             and bool(rows)
             and rows[-1][0] == 200
-            and getattr(reply, "code", 200) == 200
+            and code == 200
         )
         get_succeeded = (
             head in (["PP", "GET"], ["PP", "QUICKGET"])
             and bool(rows)
             and rows[-1][0] == 315
-            and getattr(reply, "code", rows[-1][0]) == 315
+            and code == 315
         )
         lines = getattr(reply, "lines", reply.splitlines() if isinstance(reply, str) else ())
         continued_462 = {
@@ -175,9 +248,9 @@ class Programmer:
             and (match := re.fullmatch(r"(?:\[[^\]]+\]\s*)?462-(.*)", line))
         }
         errors = [
-            (code, message) for code, message in rows if code >= 400
+            (row_code, message) for row_code, message in rows if row_code >= 400
             and not (
-                load_succeeded and code == 462 and message in continued_462
+                load_succeeded and row_code == 462 and message in continued_462
                 and re.fullmatch(
                     r"Parameter '[^\r\n]+' value '[^\r\n]*' was reset to default value "
                     r"'[^\r\n]*' as it is out of range '[^\r\n]*' to '[^\r\n]*'",
@@ -185,13 +258,14 @@ class Programmer:
                 )
             )
             and not (
-                get_succeeded and code == 462 and message in continued_462
+                get_succeeded and row_code == 462 and message in continued_462
             )
         ]
         if errors:
             raise ProgrammingCommandError(reply, errors)
-        if getattr(reply, "code", 200) >= 400:
-            raise ProgrammingCommandError(reply, [(reply.code, "Native operation failed")])
+        if code >= 400:
+            raise ProgrammingCommandError(reply, [(code, "Native operation failed")])
+        _validate_managed_pp_reply(head, reply, rows, code)
         return reply
 
     def session(self, lock_address: str, *, name: str | None = None, lock_name: str | None = None) -> ProgrammingSession:

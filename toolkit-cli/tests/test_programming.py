@@ -311,8 +311,63 @@ class ProgrammingTest(unittest.TestCase):
             self.assertIn(command, self.client.commands)
 
     def test_programmer_command_builders(self):
+        self.client.responses["PP LIST_LOCK"] = Reply(("122 no open locks",), 122)
+        self.client.responses["PP UNITS"] = Reply(("122 no open sessions",), 122)
         self.programmer.list_locks(); self.programmer.units(); self.programmer.get_unit_spec("KEY4.xml"); self.programmer.get_unit_catalog(); self.programmer.reload_catalog(); self.programmer.catalog_info(); self.programmer.list_catalog_numbers("KEY4", "1.2.67"); self.programmer.patch_version(debug=True); self.programmer.write_patch("/db//CLI_TEST/254/p/20", 16, simulate=True); self.programmer.quickget("//CLI_TEST/254/p/20"); self.programmer.cancel_lock("//CLI_TEST/254")
         self.assertEqual(self.client.commands, ["PP LIST_LOCK", "PP UNITS", "PP GET_UNIT_SPEC KEY4.xml", "PP GET_UNIT_CATALOG", "PP RELOAD_CATALOG", "PP CATALOG_INFO", "PP LIST_CATALOG_NUMBERS KEY4 1.2.67", "PP PATCH_VERSION debug", "PP WRITE_PATCH /db//CLI_TEST/254/p/20 10 simulate", "PP QUICKGET //CLI_TEST/254/p/20 *", "PP CANCEL_LOCK //CLI_TEST/254"])
+
+    def test_managed_pp_lock_session_reply_checks(self):
+        accepted = (
+            ("PP LIST_LOCK", Reply(("121 name=L address=//CLI_TEST/254",), 121)),
+            ("PP LIST_LOCK", Reply(("122 no open locks",), 122)),
+            ("PP UNITS", Reply(("121 name=S address=//CLI_TEST/254",), 121)),
+            ("PP UNITS", Reply(("122 no open sessions",), 122)),
+            ("PP LOCK L //CLI_TEST/254", Reply()),
+            ("PP START S L", Reply()),
+            ("PP END S", Reply()),
+            ("PP UNLOCK L", Reply()),
+            ("PP CANCEL_LOCK //CLI_TEST/254", Reply()),
+            ("PP LOAD_FROM_FILE S KEY4.xml", Reply()),
+        )
+        for command, reply in accepted:
+            with self.subTest(command=command, reply=reply):
+                self.client.responses[command] = reply
+                self.assertIs(self.programmer._run(command), reply)
+
+        rejected = (
+            ("PP LIST_LOCK", Reply()),
+            ("PP UNITS", Reply()),
+            ("PP LIST_LOCK", Reply(("122 wrong",), 122)),
+            ("PP UNITS", Reply(("122 wrong",), 122)),
+            ("PP LOCK L //CLI_TEST/254", Reply(("201 Created",), 201)),
+            ("PP UNLOCK L", Reply(("201 Created",), 201)),
+            ("PP LOAD_FROM_FILE S KEY4.xml", Reply(("200 Maybe",), 200)),
+        )
+        for command, reply in rejected:
+            with self.subTest(command=command, reply=reply):
+                self.client.responses[command] = reply
+                with self.assertRaises(ProgrammingError):
+                    self.programmer._run(command)
+
+    def test_managed_pp_lock_and_unlock_classify_recorded_refusals(self):
+        from cbus_toolkit.cgate import CGateError, CGateResponse
+
+        cases = (
+            ("PP LOCK L //CLI_TEST/254", 425, "425 Lock failed", True),
+            ("PP UNLOCK L", 426, "426 Unlock failed", True),
+            ("PP LOCK L //CLI_TEST/254", 408, "408 Operation failed", False),
+        )
+        for command, status, final, recorded in cases:
+            with self.subTest(command=command, status=status):
+                error = CGateError(CGateResponse((final,), final, status))
+                self.client.failures[command] = error
+                with self.assertRaises(CGateError) as captured:
+                    self.programmer._run(command)
+                self.assertIs(captured.exception, error)
+                self.assertEqual(captured.exception.details["operation"], "managed-pp")
+                self.assertEqual(captured.exception.details["reply_classification"],
+                                 "recorded" if recorded else "unrecorded")
+                self.assertFalse(captured.exception.details["automatic_replay"])
 
     def test_raw_data_and_tag_validation(self):
         with self.session() as session:
