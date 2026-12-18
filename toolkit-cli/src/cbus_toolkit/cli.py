@@ -69,6 +69,15 @@ def _kfi_value(value):
     return result
 
 
+def _session_tag(value):
+    if (not isinstance(value, str) or not value.strip()
+            or any(ord(character) < 32 or ord(character) == 127
+                   for character in value)):
+        raise argparse.ArgumentTypeError(
+            "Session tag must be nonempty text without control characters")
+    return value
+
+
 def _cgate_token(value):
     if (not isinstance(value, str) or not value
             or any(character.isspace() or ord(character) < 32
@@ -1656,6 +1665,10 @@ def build_parser():
     cgops.add_parser("apiver", help="Report the C-Gate protocol-version handshake Toolkit demands before use")
     p = cgops.add_parser("start-background-job", help="Start one named C-Gate background job with the recovered checks")
     p.add_argument("job", type=_cgate_token)
+    p = cgops.add_parser("session-id", help="Read this session or all sessions, or set this session TAG")
+    session_choice = p.add_mutually_exclusive_group()
+    session_choice.add_argument("--all", action="store_true", help="List every active session row")
+    session_choice.add_argument("--tag", type=_session_tag, help="Assign one session tag; spaces are preserved")
     config = cgops.add_parser("config", help="Read or set one native CONFIG object value with the recovered ConfigGet checks")
     cfops = config.add_subparsers(dest="remote_action", required=True)
     p = cfops.add_parser("get", help="Read one global CONFIG value; a 303 row finishes")
@@ -3016,7 +3029,7 @@ def _cgate(args):
                     if line.strip() and not line.lstrip().startswith(("#", "//"))]
         if not commands:
             raise ValueError("Command file is empty")
-    elif args.action not in ("project", "database", "unit", "physical-pp", "dali", "cgl", "network", "label", "conversion", "events", "trigger", "enable", "scene", "address", "serials", "edlt-labels", "edlt-label-audit", "edlt-widget-groups", "file-upload", "edlt-project-images", "apiver", "start-background-job", "config", "port", "id", "send"):
+    elif args.action not in ("project", "database", "unit", "physical-pp", "dali", "cgl", "network", "label", "conversion", "events", "trigger", "enable", "scene", "address", "serials", "edlt-labels", "edlt-label-audit", "edlt-widget-groups", "file-upload", "edlt-project-images", "apiver", "start-background-job", "session-id", "config", "port", "id", "send"):
         tokens = ["TERMINATERAMP" if args.action == "stop" else args.action.upper(), args.address]
         if args.action == "get":
             tokens.append(args.attribute)
@@ -3110,6 +3123,9 @@ def _cgate(args):
         if args.action == "start-background-job":
             from .native_commands import start_background_job
             return start_background_job(client, args.job), 0
+        if args.action == "session-id":
+            from .native_commands import session_id
+            return session_id(client, all_sessions=args.all, tag=args.tag), 0
         if args.action == "config":
             from .native_commands import config_get, config_obget, config_obset
             if args.remote_action == "get":

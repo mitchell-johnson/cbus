@@ -635,6 +635,45 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
         self.assertIn("Could not read unit ID", json.dumps(failure))
 
 
+class SessionIdTests(ToolkitCommandFamilyTests):
+    """Toolkit's recovered SESSION_ID query/all/tag reply checks (#173)."""
+
+    def test_session_id_query_and_all_accept_recorded_300_rows(self):
+        cases = (
+            ((), b"[1] 300 sessionID=cmd3\r\n", b"[1] session_id\r\n", "session-id"),
+            (("--all",), b"[1] 300-sessionID=cmd1 origin=internal from=20260925-211912 tag=Console\r\n[1] 300 sessionID=cmd3 origin=/127.0.0.1:51156 from=20261219-040355\r\n", b"[1] session_id all\r\n", "session-id-all"),
+        )
+        for arguments, reply, wire, operation in cases:
+            with self.subTest(arguments=arguments), peer([[reply]]) as ((host, port), sent):
+                result = self.cli(host, port, "session-id", *arguments)
+            self.assertEqual(sent, [wire])
+            self.assertEqual(result["operation"], operation)
+            self.assertTrue(result["cgate_accepted"])
+            self.assertFalse(result["device_effects_verified"])
+
+    def test_session_id_tag_sends_tag_with_spaces_and_accepts_200_ok(self):
+        with peer([[b"[1] 200 OK.\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "session-id", "--tag", "C-Bus Toolkit test")
+        self.assertEqual(sent, [b"[1] session_id tag C-Bus Toolkit test\r\n"])
+        self.assertEqual(result["operation"], "session-id-tag")
+        self.assertTrue(result["cgate_accepted"])
+
+    def test_session_id_unrecorded_replies_fail_closed(self):
+        cases = (
+            ((), b"[1] 300 no session field\r\n", "session-id"),
+            (("--all",), b"[1] 200 OK.\r\n", "session-id-all"),
+            (("--tag", "toolkit"), b"[1] 300 sessionID=cmd3\r\n", "session-id-tag"),
+        )
+        for arguments, reply, operation in cases:
+            with self.subTest(arguments=arguments), peer([[reply]]) as ((host, port), sent):
+                failure = self.cli_failure(host, port, "session-id", *arguments)
+            self.assertEqual(failure["reply_classification"], "unmodeled")
+
+    def test_session_id_rejects_bad_tag_before_connecting(self):
+        self.cli_argparse_failure("session-id", "--tag", "bad\nNOOP")
+        self.cli_argparse_failure("session-id", "--tag", "")
+
+
 class StartBackgroundJobTests(ToolkitCommandFamilyTests):
     """Toolkit's recovered StartBackgroundJob reply check (#172)."""
 

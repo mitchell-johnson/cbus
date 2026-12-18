@@ -142,6 +142,54 @@ def apiver(client):
     _unmodeled(operation, command, final)
 
 
+def session_id(client, *, all_sessions=False, tag=None):
+    """Toolkit `SESSION_ID [ALL|TAG <t>]` (issue #173).
+
+    Query and ALL replies use the recovered 300 session rows carrying
+    ``sessionID=`` (with origin/from/tag when present); TAG finishes on the
+    recorded 200 OK row.
+    """
+    if not isinstance(all_sessions, bool):
+        raise ValueError("SESSION_ID ALL must be a boolean")
+    if all_sessions and tag is not None:
+        raise ValueError("Select SESSION_ID ALL or SESSION_ID TAG, not both")
+    if tag is not None:
+        if (not isinstance(tag, str) or not tag.strip()
+                or any(ord(character) < 32 or ord(character) == 127
+                       for character in tag)):
+            raise ValueError("SESSION_ID tag must be nonempty text without control characters")
+        command = f"session_id tag {tag}"
+        operation = "session-id-tag"
+    else:
+        command = "session_id all" if all_sessions else "session_id"
+        operation = "session-id-all" if all_sessions else "session-id"
+    try:
+        response = client.command(command)
+    except CGateError as error:
+        _refused(operation, command, error.response)
+    except RuntimeError as error:
+        _transport_refusal(operation, command, error)
+    if tag is not None:
+        if (response.status == 200 and isinstance(response.final, str)
+                and response.final.startswith("200 OK")):
+            return {"operation": operation, "command": command, "sent": True,
+                    "cgate_accepted": True, "rows": list(response.lines),
+                    "response": response.final, "automatic_replay": False,
+                    "device_effects_verified": False}
+        _unmodeled(operation, command, response.final)
+    rows = list(response.lines)
+    if (response.status == 300 and rows and isinstance(response.final, str)
+            and response.final.startswith("300 ")
+            and all(row.startswith("300-") or row == response.final
+                    for row in rows)
+            and all("sessionID=" in row for row in rows)):
+        return {"operation": operation, "command": command, "sent": True,
+                "cgate_accepted": True, "rows": rows,
+                "response": response.final, "automatic_replay": False,
+                "device_effects_verified": False}
+    _unmodeled(operation, command, response.final)
+
+
 def start_background_job(client, job):
     """Toolkit `START_BACKGROUND_JOB <job>` (StartBackgroundJob, issue #172).
 
