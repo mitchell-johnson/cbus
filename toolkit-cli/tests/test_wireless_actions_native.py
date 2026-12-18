@@ -28,7 +28,7 @@ class CachedOnlyClient(CGateClient):
         super().__init__(*args, **kwargs)
         self.commands = []
 
-    def command(self, command):
+    def command(self, command, *, timeout=None):
         allowed = ('PROJECT NEW ', 'PROJECT USE ', 'PROJECT CLOSE ', 'PROJECT SAVE ', 'PROJECT LOAD ', 'DBCREATENET ',
                    'DBADDSAFE ', 'DBSETSAFE ', 'DBGETXML ', 'GET ')
         if command != 'NET LOAD DB' and not command.startswith(allowed):
@@ -41,7 +41,9 @@ class CachedOnlyClient(CGateClient):
             if len(words) != 3 or words[2] not in fields:
                 raise AssertionError('GET is outside the source-reviewed cached property set')
         self.commands.append(command)
-        return super().command(command)
+        if timeout is None:
+            return super().command(command)
+        return super().command(command, timeout=timeout)
 
     def command_document(self, *_):
         raise AssertionError('Cached acceptance does not submit native documents')

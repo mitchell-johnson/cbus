@@ -13,7 +13,8 @@ from zipfile import ZipFile
 from cbus_toolkit import cli
 from cbus_toolkit.project import ProjectDocument
 from cbus_toolkit.serial_reconcile import (
-    ProjectFileDatabase, ReconcileError, ReconcileRecord, default_record_path, reconcile, verify_journal,
+    ProjectFileDatabase, ReconcileError, ReconcileRecord, _project_digest, default_record_path, reconcile,
+    verify_journal,
 )
 from cbus_toolkit.simulator_duplicate_addressing import SerialAddressFault
 from tests.test_pci_selected_serial import manager
@@ -247,6 +248,24 @@ class OfflineReconcileTests(unittest.TestCase):
         self.run_reconcile(first, apply=True)
         with self.assertRaisesRegex(ReconcileError, "different database"):
             self.run_reconcile(second, apply=True)
+
+
+class ProjectDigestTests(unittest.TestCase):
+    def test_regenerated_config_and_property_oids_are_not_project_content(self):
+        def document(config_oid, property_oid, value='exact'):
+            config = (
+                f'<Config><OID>{config_oid}</OID><Application>cgate</Application>'
+                f'<Property><OID>{property_oid}</OID><Name>retain</Name>'
+                f'<Value>{value}</Value></Property></Config>'
+            )
+            return ProjectDocument.from_bytes(PROJECT.replace('<Network>', config + '<Network>', 1).encode())
+
+        baseline = _project_digest(document(
+            '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'))
+        self.assertEqual(baseline, _project_digest(document(
+            '33333333-3333-4333-8333-333333333333', '44444444-4444-4444-8444-444444444444')))
+        self.assertNotEqual(baseline, _project_digest(document(
+            '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', 'changed')))
 
 
 class EndToEndTests(unittest.TestCase):

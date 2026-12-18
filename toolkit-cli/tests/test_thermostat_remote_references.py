@@ -38,6 +38,7 @@ def project(kind='PC_TSA', applications=None, raw=None):
     p = node(root, 'Project', 'REMOTE', identity=oid('project'))
     config = ET.SubElement(p, 'Config')
     ET.SubElement(config, 'OID').text = oid('config')
+    ET.SubElement(config, 'Application').text = 'cgate'
     ET.SubElement(config, 'Property', Name='retain', Value='exact')
     n = node(p, 'Network', 11, identity=oid('network'))
     u = node(n, 'Unit', 20, identity=oid('unit'))

@@ -162,8 +162,9 @@ class WirelessGatewayP507HostTest(unittest.TestCase):
             self.assertEqual(raw_bytes(pp, 0x70, 4), bytes((0xC3, 0xB2, 0xA1, 0x00)))
             self.assertEqual(raw_bytes(pp, 0xB0, 16)[4], 20)
             self.assertEqual(raw_bytes(pp, 0xB0, 16)[12], 0x01)
-            self.assertEqual(raw_bytes(pp, 0x90, 16)[4], 0)
-            self.assertEqual(raw_bytes(pp, 0x90, 16)[12], 1)
+            mask_packed = raw_bytes(pp, 0x90, 2)
+            self.assertEqual(mask_packed[0] & (1 << 4), 0)
+            self.assertEqual(mask_packed[1] & (1 << 4), 1 << 4)
             report['raw_byte_assertions'] += 5
             unrelated = sorted(n for n in before if n not in OWNED)
             after = pp.values()
@@ -172,12 +173,12 @@ class WirelessGatewayP507HostTest(unittest.TestCase):
             # Stale PP refuses before any staging write.
             pre_stale = pp.values()
             plan = editor.plan(pre_stale, remote=2, serial=99)
-            pp.set('StatusMonitorApplication', '57')
+            pp.set('Application', '57 202')
             stale = pp.values()
             with self.assertRaisesRegex(WirelessGatewayError, 'changed since'):
                 editor.apply(pp, plan)
             self.assertEqual(pp.values(), stale)
-            pp.set('StatusMonitorApplication', pre_stale['StatusMonitorApplication'])
+            pp.set('Application', pre_stale['Application'])
             self.assertEqual(pp.values(), pre_stale)
             report['stale_pp_refused_without_write'] = True
             # Advanced-workflow refusals leave native values unchanged.
@@ -201,7 +202,7 @@ class WirelessGatewayP507HostTest(unittest.TestCase):
                 try:
                     with self.assertRaisesRegex(WirelessGatewayError, 'application switch'):
                         editor.configure(pp, remote=1, keys={3: 'group:3:secondary'})
-                    self.assertEqual(pp.values(), dict(snapshot, Application='56 255'))
+                    self.assertEqual(pp.values(), dict(snapshot, Application='0x38 0xff'))
                 finally:
                     pp.set('Application', snapshot['Application'])
                 self.assertEqual(pp.values(), snapshot)

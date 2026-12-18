@@ -26,7 +26,8 @@ COMMON = {'InstalledZones': 31, 'ControlledZones': 31, 'HeatingPlantInstalledZon
           'PlantCycleTime': 20, 'CoolingPlantFanOnDelay': 12, 'KeyBacklightIdleBrightness': 255,
           'BacklightDimTime': 0, 'HeatCoolIntegralFactor': 150, 'TemperatureOffset': 254}
 FAMILY = {'PC_TSA': ({'TimeUnits': 1, 'SendInterval': 6, 'EvapProgramEnabled': 1, 'NonEvapProgramEnabled': 1,
-                      'ScheduleControlledZones': 3}, '5070THP,BK'),
+                      'ScheduleControlledZones': 3, 'RemoteScheduleOnGroup': 32,
+                      'RemoteScheduleOffGroup': 33, 'RemoteScheduleOverrideGroup': 34}, '5070THP,BK'),
           'PC_TSB': ({'TimerEnable': 0}, '5070THB,BK')}
 UNRELATED = {'SetbackLevel': '3', 'BeepEnable': '0'}
 
@@ -134,7 +135,7 @@ class NativeThermostatSettingsTests(unittest.TestCase):
                  'DisplayBacklightIdleBrightness': 2, 'DisplayBacklightActiveBrightness': 127,
                  'KeyBacklightIdleBrightness': 255, 'BeepEnable': 1, 'VariableFanCoilEnable': 1,
                  'TemperatureUnits': 0, 'EnableHVACRelayDrive': 0, 'DamperModulationEnable': 2,
-                 'RemoteSetbackOnGroup': 30, 'RemoteSetbackOffGroup': 31}
+                 'RemoteSetbackControlSource': 0, 'RemoteSetbackOnGroup': 30, 'RemoteSetbackOffGroup': 31}
         for index, unit_type in enumerate(('PC_TSA', 'PC_TSA5', 'PC_TSB', 'PC_TSB5')):
             family_type = unit_type.removesuffix('5')
             path = self.network + '/p/' + str(50 + index)
@@ -142,9 +143,21 @@ class NativeThermostatSettingsTests(unittest.TestCase):
                                       catalog_number=FAMILY[family_type][1])
             programmable = family_type == 'PC_TSA'
             family_seed = ({'TimeUnits': 3, 'SendInterval': 7, 'EvapProgramEnabled': 3,
-                            'NonEvapProgramEnabled': 3} if programmable else {'TimerEnable': 3})
+                            'NonEvapProgramEnabled': 3, 'RemoteScheduleOnGroup': 12,
+                            'RemoteScheduleOffGroup': 13, 'RemoteScheduleOverrideGroup': 14}
+                           if programmable else {'TimerEnable': 3})
+            remote_expected = ({'RemoteSetbackControlSource': 0, 'RemoteSetbackOnGroup': 30,
+                                'RemoteSetbackOffGroup': 31, 'EvapProgramEnabled': 0,
+                                'NonEvapProgramEnabled': 1, 'RemoteScheduleEnable': 1,
+                                'RemoteScheduleOnGroup': 12, 'RemoteScheduleOffGroup': 13,
+                                'RemoteScheduleOverrideGroup': 14}
+                               if programmable else
+                               {'RemoteSetbackControlSource': 0, 'RemoteSetbackOnGroup': 30,
+                                'RemoteSetbackOffGroup': 31})
             family_first = ({'TimeUnits': 0, 'SendInterval': 2, 'EvapProgramEnabled': 0,
-                             'NonEvapProgramEnabled': 1} if programmable else {'TimerEnable': 1})
+                             'NonEvapProgramEnabled': 1, 'RemoteScheduleEnable': 1,
+                             'RemoteScheduleOnGroup': 12, 'RemoteScheduleOffGroup': 13,
+                             'RemoteScheduleOverrideGroup': 14} if programmable else {'TimerEnable': 1})
             with Programmer(self.client).load(self.network, '/db' + path) as session:
                 for name, value in (seed | family_seed).items():
                     session.set(name, str(value))
@@ -168,7 +181,7 @@ class NativeThermostatSettingsTests(unittest.TestCase):
             # heating, then lifts cooling to one. A second form load/save
             # copies that one to heating; never converge by extra hidden saves.
             second = manager.plan(path, edits, exclusive_project=True)
-            self.assertEqual(second.settings.expected, edits | {'HeatingPlantFanSpeeds': 1})
+            self.assertEqual(second.settings.expected, remote_expected | edits | {'HeatingPlantFanSpeeds': 1})
             self.assertEqual(manager.apply(second)['state'], 'verified_saved')
             third = manager.plan(path, edits, exclusive_project=True)
             self.assertEqual(manager.apply(third)['state'], 'already_applied')

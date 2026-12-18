@@ -122,9 +122,10 @@ class ObservedSaves:
         self.commands, self.saved_rows, self.config_observations = [], [], []
         self.previous_config = native_config(project.snapshot())
 
-    def command(self, command):
+    def command(self, command, *, timeout=None):
         self.commands.append(command)
-        result = self.client.command(command)
+        result = (self.client.command(command) if timeout is None
+                  else self.client.command(command, timeout=timeout))
         if command.upper().startswith('PROJECT SAVE '):
             row = xml_text(NativeDatabase(self.client).get(f'{self.project.network}/p/{self.address}', xml=True))
             self.saved_rows.append(elements(row))

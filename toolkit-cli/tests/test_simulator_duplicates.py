@@ -164,7 +164,7 @@ class NativeDuplicateDiscoveryTests(unittest.TestCase):
                     db.set(network + "/p/" + str(address) + "/SerialNumber", serial)
                 projects.operation("save", project)
                 xml_before = xml_text(db.get(network, xml=True))
-                for name, value in (("AutoUnravel", "no"), ("AutoUpdate", "no"), ("Retries", "0")):
+                for name, value in (("AutoSync", "no"), ("AutoUnravel", "no"), ("AutoUpdate", "no"), ("Retries", "0")):
                     self.assertEqual(client.command("SET " + network + " " + name + " " + value).code, 200)
                 networks.open(network)
                 deadline = time.monotonic() + 25

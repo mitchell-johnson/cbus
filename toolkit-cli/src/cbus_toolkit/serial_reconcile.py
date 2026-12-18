@@ -586,10 +586,36 @@ class ProjectFileDatabase:
 
 
 def _project_digest(document):
-    """Native entity ordering is immaterial; opaque nested data keeps its order."""
+    """Native entity ordering is immaterial; opaque nested data keeps its order.
+
+    C-Gate 3.4.0.2001 regenerates Config and Property OIDs whenever PROJECT
+    SAVE, COPY or LOAD rewrites the project. Those identities are not project
+    content; option values and their native order remain part of the digest.
+    """
     from .classic_replacement import _canonical, _shape
     from xml.dom import Node
+
+    def config_shape(node):
+        attrs = tuple(sorted((node.attributes.item(i).name, node.attributes.item(i).value)
+                             for i in range(node.attributes.length)))
+        children = []
+        for child in node.childNodes:
+            if child.nodeType == Node.TEXT_NODE and not child.data.strip():
+                continue
+            if (child.nodeType == Node.ELEMENT_NODE and not child.namespaceURI
+                    and child.tagName == "OID"):
+                continue
+            if (child.nodeType == Node.ELEMENT_NODE and not child.namespaceURI
+                    and child.tagName in ("Config", "Property")):
+                children.append(config_shape(child))
+            else:
+                children.append(_shape(child))
+        return node.tagName, attrs, tuple(children)
+
     def shape(node):
+        if (node.nodeType == Node.ELEMENT_NODE and not node.namespaceURI
+                and node.tagName == "Config"):
+            return config_shape(node)
         if node.nodeType != Node.ELEMENT_NODE or node.tagName not in ("Installation", "Project", "Network"):
             return _canonical(node.toxml()) if node.nodeType == Node.ELEMENT_NODE and node.tagName == "Unit" else _shape(node)
         attrs = tuple(sorted((node.attributes.item(i).name, node.attributes.item(i).value)

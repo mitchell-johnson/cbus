@@ -413,6 +413,7 @@ class NativePhysicalAddressingTests(unittest.TestCase):
                         restarted = PCISimulator(profile="synthetic", state_path=state, response_delay=0.01)
                         self.assertNotIn(4, restarted.units); self.assertIn(6, restarted.units)
                         with restarted.running("0.0.0.0", port):
+                            self.assertEqual(client.command("SET " + network + " AutoSync no").code, 200)
                             networks.open(network)
                             deadline = time.monotonic() + 10
                             while NativeSerials(client)._get(network, "InterfaceState") != "running":

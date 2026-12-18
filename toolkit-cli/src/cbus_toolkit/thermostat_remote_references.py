@@ -90,6 +90,11 @@ def _all_oids(root):
     def visit(node):
         if node.nodeType != Node.ELEMENT_NODE:
             return
+        if not node.namespaceURI and node.tagName == 'Config':
+            # Config properties are persisted settings, not graph objects. In
+            # native XML the scalar config key <Application>cgate</Application>
+            # has no OID and is not an Application graph node.
+            return
         if not node.namespaceURI and (node.tagName in required or node.tagName in ('Project', 'Interface')):
             rows = _children(node, 'OID')
             if len(rows) != 1 and (node.tagName in required or rows):

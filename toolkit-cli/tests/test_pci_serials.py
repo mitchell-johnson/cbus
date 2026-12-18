@@ -288,7 +288,7 @@ class NativePCISerialCollectorTests(unittest.TestCase):
                         os.environ.get("CBUS_CGATE_SIMULATOR_HOST","host.docker.internal")+":"+str(fixture_port))
                     projects.operation("save",project)
                     xml_before=xml_text(db.get(network,xml=True))
-                    for name,value in (("AutoUnravel","no"),("AutoUpdate","no"),("Retries","0")):
+                    for name,value in (("AutoSync","no"),("AutoUnravel","no"),("AutoUpdate","no"),("Retries","0")):
                         self.assertEqual(client.command("SET "+network+" "+name+" "+value).code,200)
                     networks.open(network)
                     deadline=time.monotonic()+25

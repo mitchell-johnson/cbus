@@ -32,7 +32,7 @@ class ClosedDatabaseClient(CGateClient):
         super().__init__(*args, **kwargs)
         self.commands = []
 
-    def command(self, command):
+    def command(self, command, *, timeout=None):
         words = command.upper().split()
         if (words[:1] == ['DO'] or len(words) >= 2 and words[0] == 'NET'
                 and words[1] in {'OPEN', 'SYNC', 'PSYNC', 'QSYNC', 'SYNCNEW',
@@ -42,7 +42,9 @@ class ClosedDatabaseClient(CGateClient):
         if words[:2] in (['PP', 'LOAD'], ['PP', 'SAVE']) and '/DB//' not in command.upper():
             raise AssertionError('This acceptance loads and saves database units only')
         self.commands.append(command)
-        return super().command(command)
+        if timeout is None:
+            return super().command(command)
+        return super().command(command, timeout=timeout)
 
 
 class ClosedDatabaseClientGuardTest(unittest.TestCase):
