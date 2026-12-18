@@ -442,6 +442,16 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
     def test_unit_get_parameter_unknown_parameter_is_argparse_error(self):
         self.cli_argparse_failure("unit-get", "//TEST/254/p/22", "Voltage")
 
+    def test_unit_get_parameter_requires_recorded_value_assignment(self):
+        for parameter in ("DSIChannelStatus", "DSIUnitStatus", "Current", "OpStats",
+                          "ChannelMode", "ControlMode", "ErrorState", "RawValue"):
+            with self.subTest(parameter=parameter), peer(
+                    [[b"[1] 300 just-text\r\n"]]) as ((host, port), sent):
+                failure = self.cli_failure(host, port, "unit-get",
+                                           "//TEST/254/p/22", parameter)
+            self.assertEqual(sent, [b"[1] GET //TEST/254/p/22 " + parameter.encode() + b"\r\n"])
+            self.assertEqual(failure["reply_classification"], "unmodeled")
+
     def test_unit_get_parameter_text_errors_classify(self):
         with peer([[b"[1] 420 Parameter RawValue not found\r\n"]]) as ((host, port), sent):
             failure = self.cli_failure(host, port, "unit-get",

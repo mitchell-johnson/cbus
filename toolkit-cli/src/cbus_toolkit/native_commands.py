@@ -446,6 +446,8 @@ def unit_parameter(client, address, parameter):
         _transport_refusal(operation, command, error)
     final = response.final
     if response.status == 300:
+        if "=" not in final:
+            _unmodeled(operation, command, final)
         if parameter == "DCPVersion" and "dcpversion" not in final:
             _unmodeled(operation, command, final)
         return {"operation": operation, "command": command, "sent": True,
