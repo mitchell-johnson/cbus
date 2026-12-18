@@ -172,6 +172,9 @@ class ProgrammingTest(unittest.TestCase):
                 with self.assertRaises(ProgrammingCommandError):
                     self.programmer._run(command)
         for command, reply in (
+            ("PP GET S *", Reply(("120-read 0/2", "315 UnitName=Alice"), 315)),
+            ("PP GET S *", Reply(("120-read 3/2", "315 UnitName=Alice"), 315)),
+            ("PP GET S *", Reply(("120-bogus 1/2", "315 UnitName=Alice"), 315)),
             ("PP GET S *", Reply()),
             ("PP GET S *", Reply(("315 UnitName=Alice", "200 OK."), 315)),
             ("PP QUICKGET //CLI_TEST/254/p/20 UnitName", Reply()),
@@ -397,6 +400,15 @@ class ProgrammingTest(unittest.TestCase):
             ("PP SAVE S /db//CLI_TEST/254/p/20", Reply(("300 Pending",), 300)),
             ("PP LOAD_FROM_FILE S KEY4.xml", Reply(("200 Maybe",), 200)),
         )
+        for command, reply in (
+            ("PP LOAD S /db//CLI_TEST/254/p/20", Reply(("120-bad 1/1", "200 OK."))),
+            ("PP SAVE S /db//CLI_TEST/254/p/20", Reply(("120-read x/y", "200 OK."))),
+            ("PP SAVE_TO_SOURCE S", Reply(("120-saved 0/1", "200 OK."))),
+        ):
+            with self.subTest(command=command, reply=reply):
+                self.client.responses[command] = reply
+                with self.assertRaises(ProgrammingError):
+                    self.programmer._run(command)
         for command, reply in rejected:
             with self.subTest(command=command, reply=reply):
                 self.client.responses[command] = reply

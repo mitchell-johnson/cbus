@@ -187,6 +187,16 @@ def _validate_managed_pp_reply(head: list[str], reply: Any,
                                rows: list[tuple[int, str]], code: int) -> None:
     final = _reply_final(reply, rows)
     key = tuple(head)
+    if key in (("PP", "LOAD"), ("PP", "SAVE"), ("PP", "SAVE_TO_SOURCE"),
+               ("PP", "GET"), ("PP", "QUICKGET")):
+        for row_code, message in rows:
+            if row_code != 120:
+                continue
+            match = re.fullmatch(r"(?:read|saved) ([0-9]{1,6})/([0-9]{1,6})", message)
+            if (match is None or int(match[1]) < 1
+                    or int(match[1]) > int(match[2])):
+                raise ProgrammingError(
+                    f"Managed PP {key[1]} progress row is not recorded: {message!r}")
     if key in _PP_SUCCESS_200:
         if code != 200:
             raise ProgrammingError(
