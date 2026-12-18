@@ -425,7 +425,7 @@ def unit_parameter(client, address, parameter):
 
 
 def unit_do(client, address, operation_command):
-    """Toolkit's `do <unit> readrawvalues`, `Psync` and `qsync` (issues #161/#162/#167).
+    """Toolkit's `do <unit> readrawvalues`, `Psync`, `qsync` and op-stats actions.
 
     Success requires the recorded ``202 Done`` row. The recovered
     SyncReadRawValuesSingleUnravel class records no error fragments, while
@@ -441,9 +441,16 @@ def unit_do(client, address, operation_command):
                   (), DO_TEXT_ERROR_FRAGMENTS),
         "qsync": ("qsync", "unit-do-qsync",
                   "DoQSync records the 401/408/420 refusal codes", (401, 408, 420), ()),
+        "recall-op-stats": ("RecallOpStats", "unit-do-recall-op-stats",
+                            "DoPsyncResetHardwareRecallResetOpStats records the 401/420/408 text errors",
+                            (), DO_TEXT_ERROR_FRAGMENTS),
+        "reset-op-stats": ("ResetOpStats", "unit-do-reset-op-stats",
+                           "DoPsyncResetHardwareRecallResetOpStats records the 401/420/408 text errors",
+                           (), DO_TEXT_ERROR_FRAGMENTS),
     }
     if operation_command not in commands:
-        raise ValueError("Supported DO operations: readrawvalues, psync, qsync "
+        raise ValueError("Supported DO operations: readrawvalues, psync, qsync, "
+                         "recall-op-stats, reset-op-stats "
                          "(reset-hardware has its own gated command)")
     native_command, operation, provenance, codes, fragments = commands[operation_command]
     command = f"DO {_token(address, 'unit address')} {native_command}"

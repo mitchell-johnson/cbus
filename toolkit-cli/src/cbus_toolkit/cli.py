@@ -1671,9 +1671,10 @@ def build_parser():
     p = cgops.add_parser("unit-get", help="Read one unit parameter with the recovered Get-family checks")
     p.add_argument("address")
     p.add_argument("parameter", choices=_unit_get_parameters())
-    p = cgops.add_parser("unit-do", help="Send one Toolkit `do <unit>` command (readrawvalues, psync or qsync)")
+    p = cgops.add_parser("unit-do", help="Send one Toolkit `do <unit>` command")
     p.add_argument("address")
-    p.add_argument("operation", choices=("readrawvalues", "psync", "qsync"))
+    p.add_argument("operation", choices=("readrawvalues", "psync", "qsync",
+                                         "recall-op-stats", "reset-op-stats"))
     p = cgops.add_parser("unit-reset-hardware", help="Plan or request Toolkit's destructive DO ResetHardware once")
     p.add_argument("address")
     p.add_argument("--request", action="store_true",
