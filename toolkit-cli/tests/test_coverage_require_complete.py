@@ -172,7 +172,7 @@ class CoverageRequireCompleteTests(unittest.TestCase):
         self.assertFalse(
             progress["legacy_category_summary"]["functionality_estimate"]
         )
-        self.assertGreater(progress["scope_items"]["unresolved"], 0)
+        self.assertEqual(progress["scope_items"]["unresolved"], 0)
         self.assertEqual(len(payload["features"]), 42)
         self.assertTrue(
             any(feature["status"] != "implemented" for feature in payload["features"])

@@ -116,6 +116,7 @@ check-thermostat-zone-controls:
 check-parity-register:
 	$(PY) research/map_command_classes.py --validate
 	$(PY) research/build_cgate_contract_inventory.py --check
+	PYTHONPATH=src:research $(PY) research/toolkit_help_disposition.py --check
 	$(PY) research/build_parity_register.py --check
 
 check-native: compile
@@ -1481,6 +1482,8 @@ refresh-parity-receipts: build-interop
 		--output-dir research/fixtures
 	PYTHONPATH=src $(PY) research/cgate_session_physical_applicability.py \
 		--output research/fixtures/cgate-session-physical-applicability.json
+	PYTHONPATH=src:research $(PY) research/toolkit_help_disposition.py \
+		--output research/fixtures/toolkit-help-documentation-disposition.json
 	$(PY) research/build_parity_register.py
 	$(MAKE) check-parity-register
 

@@ -55,9 +55,10 @@ changes no provisional source count, and supplies no physical cache readback.
   775 workflow-derived dialog, executable-resource and command-class
   obligations.
 - `src/cbus_toolkit/parity-evidence.json` contains a scoped, source-bound
-  `SESSION_ID` original-differential receipt and a separate physical
-  applicability decision. Historical paths and test filenames remain outside
-  acceptance evidence.
+  `SESSION_ID` original-differential receipt, a separate physical
+  applicability decision, and a source-bound documentation-scope disposition
+  decision. Historical paths and test filenames remain outside acceptance
+  evidence.
 - `src/cbus_toolkit/parity.py` validates both documents and derives progress.
 - `research/workflow-completion-criteria.json` holds the reviewed completion
   criteria for each workflow and allocates every ledger row to one workflow.
@@ -88,6 +89,13 @@ changes no provisional source count, and supplies no physical cache readback.
   native loopback capture, the three pinned path contracts and their resolved
   no-bus-I/O boundary. Its report records a separate physical
   `not_applicable` decision for each narrow session function.
+- `research/toolkit_help_disposition.py` and
+  `research/fixtures/toolkit-help-documentation-disposition.json` bind the
+  reviewed documentation-only disposition of the 3,767 help topics, 3,680
+  headings, 1,349 anchors and six unindexed help shells. The passed report
+  emits `exclude_nonfunctional` receipts for all 8,802 records after checking
+  their topic/family roster and the unindexed-help review status, keeping
+  documentation prose and navigation markup out of the functional denominator.
 - `docs/toolkit-executable-surface.json` is the sanitized Toolkit 1.18.0
   executable inventory. It records names and hashes for 412 parsed Delphi form
   resources, 10,102 component/control instances and 1,839 event bindings.
@@ -127,6 +135,7 @@ Run:
 ```sh
 PYTHONPATH=src python3 research/map_command_classes.py --validate
 PYTHONPATH=src python3 research/build_cgate_contract_inventory.py --check
+PYTHONPATH=src:research python3 research/toolkit_help_disposition.py --check
 PYTHONPATH=src python3 research/build_parity_register.py --check
 cbus-toolkit coverage --evidence-root . --require-complete
 ```
@@ -489,28 +498,29 @@ workflows, all of which have members. It has 42 provisional historical
 ledger obligations, 445 provisional C-Gate path obligations, three C-Gate
 functional pilot obligations and 775 provisional workflow-derived dialog,
 executable-resource and command-class obligations (1,265 total), with zero
-fully accepted obligations and three evidence records. One work item, P9.01,
+fully accepted obligations and four evidence records. One work item, P9.01,
 has a verified closure receipt. Two evidence records accept only the
 original-differential dimension of the three scoped functions: the nine-case
 payload comparison and the eleven-case exact numeric-tag wire comparison. The
 third marks their physical dimension not applicable to the owned loopback
-profile.
+profile. The fourth records the source-bound nonfunctional disposition of all
+8,802 help-documentation scope records.
 The 1,265 records overlap and are not a deduplicated functional denominator.
-Of the 22,106 source records, 13,304 are now mapped to specific functional
+Of the 22,106 source records, 13,304 are mapped to specific functional
 obligations with `functional_obligation` dispositions: 118 dialogs, 179
 macro-reference leaves, 209 public command blocks, 445 C-Gate paths, 412
 executable forms, 10,102 executable controls and 1,839 executable event
-bindings. Eight of the 15 source domains are resolved. The remaining 8,802
-unresolved records are 3,767 help topics, 3,680 headings, 1,349 anchors and
-six unindexed HTML files; the unresolved domains are `indexed_topics`,
-`page_headings`, `page_anchors`, `unindexed_html`,
+bindings. The remaining 8,802 records are help-documentation records
+dispositioned as `nonfunctional_with_evidence` rather than hidden in the
+functional denominator: 3,767 help topics, 3,680 headings, 1,349 anchors and
+six unindexed HTML shells. No source scope records remain unresolved and 12 of
+the 15 source domains are resolved. The unresolved domains are
 `undocumented_toolkit_branches`, `cgate_selector_state_effect_contracts` and
 `catalogue_device_firmware_profiles`. The 17 dialog-map unit-type/generic
 routing gaps retain their source reason codes while their executable form
-obligations are now attached. C-Gate paths have a deterministic per-axis
-contract inventory and a one-to-one obligation mapping, while the unresolved
-subaxes above, documentation disposition and deduplication, undocumented
-Toolkit branches and catalogue firmware profiles remain open. The legacy
-ledger still reports 18 implemented, 22 in progress and 2 pending rows, or
-42.86% of category labels. That value is explicitly marked as not being a
-functionality estimate.
+obligations are attached. C-Gate paths have a deterministic per-axis contract
+inventory and a one-to-one obligation mapping, while the unresolved subaxes
+above, undocumented Toolkit branches and catalogue firmware profiles remain
+open. The legacy ledger still reports 18 implemented, 22 in progress and 2
+pending rows, or 42.86% of category labels. That value is explicitly marked
+as not being a functionality estimate.

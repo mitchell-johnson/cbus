@@ -289,10 +289,10 @@ class ParityRegisterTests(unittest.TestCase):
             },
         )
         self.assertEqual(report["scope_items"]["total"], 22106)
-        self.assertEqual(report["scope_items"]["unresolved"], 8802)
+        self.assertEqual(report["scope_items"]["unresolved"], 0)
         self.assertEqual(report["source_inventory"]["total_domains"], 15)
-        self.assertEqual(report["source_inventory"]["resolved_domains"], 8)
-        self.assertEqual(report["evidence_records"], 3)
+        self.assertEqual(report["source_inventory"]["resolved_domains"], 12)
+        self.assertEqual(report["evidence_records"], 4)
         self.assertEqual(
             report["acceptance_by_dimension"]["original_differential"]["accepted"], 3
         )
@@ -327,11 +327,17 @@ class ParityRegisterTests(unittest.TestCase):
 
     def test_session_function_pilot_has_scoped_differential_and_physical_decisions(self):
         register, evidence, _, _, _, _, _ = packaged_documents()
-        self.assertEqual(len(evidence["records"]), 3)
+        self.assertEqual(len(evidence["records"]), 4)
         self.assertEqual(evidence["records"][0]["dimensions"], ["original_differential"])
         self.assertEqual(evidence["records"][1]["dimensions"], ["original_differential"])
         self.assertEqual(evidence["records"][2]["dimensions"], [])
         self.assertEqual(len(evidence["records"][2]["applicability_receipts"]), 3)
+        self.assertEqual(
+            evidence["records"][3]["id"],
+            "evidence:toolkit-help-documentation-disposition-v1",
+        )
+        self.assertEqual(evidence["records"][3]["dimensions"], [])
+        self.assertEqual(len(evidence["records"][3]["scope_disposition_receipts"]), 8802)
         self.assertFalse(register["census_complete"])
         functions = {
             item["source_id"]: item
@@ -989,6 +995,32 @@ class ParityRegisterTests(unittest.TestCase):
             parity.evaluate(
                 register, evidence, ledger, evidence_raw=evidence_raw
             )
+
+    def test_packaged_help_documentation_disposition_receipts_cover_all_docs(self):
+        register, evidence, *_ = packaged_documents()
+        record = next(
+            item for item in evidence["records"]
+            if item["id"] == "evidence:toolkit-help-documentation-disposition-v1"
+        )
+        receipts = record["scope_disposition_receipts"]
+        self.assertEqual(len(receipts), 8802)
+        self.assertEqual(
+            {receipt["decision"] for receipt in receipts}, {"exclude_nonfunctional"}
+        )
+        scoped = [
+            item for item in register["scope_items"]
+            if item["kind"] in {"topic", "heading", "anchor", "unindexed_html"}
+        ]
+        self.assertEqual(len(scoped), 8802)
+        self.assertEqual(
+            {item["id"] for item in scoped},
+            {receipt["scope_item_id"] for receipt in receipts},
+        )
+        for item in scoped:
+            with self.subTest(item["id"]):
+                self.assertEqual(item["disposition"], "nonfunctional_with_evidence")
+                self.assertEqual(item["obligation_ids"], [])
+                self.assertEqual(item["evidence_ids"], [record["id"]])
 
     def test_nonfunctional_scope_requires_an_exact_passed_disposition_receipt(self):
         def exclusion_fixture() -> tuple[dict, dict, dict, bytes]:
@@ -1887,6 +1919,7 @@ class ParityRegisterTests(unittest.TestCase):
             "evidence:cgate-session-id-loopback-differential-v1": "rust/cbus-cgate/src/service.rs",
             "evidence:cgate-session-id-tagged-wire-differential-v1": "rust/cbus-cgate/src/service.rs",
             "evidence:cgate-session-id-physical-applicability-v1": "rust/cbus-cgate/src/capability_matrix.rs",
+            "evidence:toolkit-help-documentation-disposition-v1": "toolkit-cli/research/toolkit_help_disposition.py",
         }
         self.assertEqual({record["id"] for record in evidence["records"]}, set(expected_inputs))
         for record in evidence["records"]:

@@ -75,7 +75,11 @@ def test_parity_register_keeps_reviewed_shells_pending_and_digest_bound() -> Non
         assert item["review_status"] == row["review_status"]
         assets = json.dumps(row["asset_sources"], ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
         assert item["source_asset_sha256"] == sha256(assets).hexdigest()
-        assert item["disposition"] == "pending_analysis"
+        assert item["disposition"] == "nonfunctional_with_evidence"
+        assert item["obligation_ids"] == []
+        assert item["evidence_ids"] == [
+            "evidence:toolkit-help-documentation-disposition-v1"
+        ]
     source = json.dumps(surface["unindexed_html"], ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     assert register["source_digests"]["unindexed_help_review"] == sha256(source).hexdigest()
     assert register["census_complete"] is False

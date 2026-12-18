@@ -50,6 +50,10 @@ TAGGED_SESSION_DIFFERENTIAL_PATH = (
 SESSION_PHYSICAL_PATH = (
     ROOT / "research" / "fixtures" / "cgate-session-physical-applicability.json"
 )
+HELP_DISPOSITION_PATH = (
+    ROOT / "research" / "fixtures" / "toolkit-help-documentation-disposition.json"
+)
+HELP_DISPOSITION_EVIDENCE_ID = "evidence:toolkit-help-documentation-disposition-v1"
 ROADMAP_PATH = REPOSITORY / "docs" / "parity-review-and-roadmap.md"
 HARDWARE_FIXTURE_MATRIX_PATH = ROOT / "research" / "hardware-fixture-matrix.json"
 WORKFLOW_CRITERIA_PATH = ROOT / "research" / "workflow-completion-criteria.json"
@@ -863,6 +867,67 @@ def session_physical_applicability_evidence() -> dict:
     return record
 
 
+def help_documentation_disposition_evidence() -> dict:
+    """Bind the reviewed nonfunctional disposition of help documentation."""
+    sys.path.insert(0, str(ROOT))
+    from research import toolkit_help_disposition as disposition
+
+    if not HELP_DISPOSITION_PATH.is_file():
+        raise ValueError("Toolkit help documentation disposition report is missing")
+    report = load_json(HELP_DISPOSITION_PATH)
+    disposition.validate_report(report)
+    source_files = disposition.source_files()
+    receipts = [
+        receipt
+        for case in report["cases"]
+        for receipt in case.get("scope_disposition_receipts", [])
+    ]
+    fingerprint = {
+        path.resolve().relative_to(REPOSITORY).as_posix(): digest(path)
+        for path in source_files.values()
+    }
+    record = {
+        "id": HELP_DISPOSITION_EVIDENCE_ID,
+        "obligation_ids": [disposition.OBLIGATION_ID],
+        "scope_disposition_receipts": receipts,
+        "applicability_receipts": [],
+        "dimensions": [],
+        "result": "passed",
+        "test_ids": [case["id"] for case in report["cases"]],
+        "environment": {
+            "kind": "offline",
+            "identity": "source-bound documentation-scope review of the Toolkit 1.18.0 help census",
+        },
+        "source_revision": report["source_revision"],
+        "command": report["command"],
+        "exit_code": 0,
+        "invalidates_on": invalidation_rule(
+            fingerprint, "Toolkit help documentation disposition"
+        ),
+        "report_verification": {
+            "format": "cbus-parity-test-report-v1",
+            "path": HELP_DISPOSITION_PATH.relative_to(ROOT).as_posix(),
+        },
+        "artifacts": [
+            {
+                "role": "input",
+                "path": path.relative_to(ROOT).as_posix(),
+                "sha256": digest(path),
+            }
+            for path in source_files.values()
+        ] + [
+            {
+                "role": "report",
+                "path": HELP_DISPOSITION_PATH.relative_to(ROOT).as_posix(),
+                "sha256": digest(HELP_DISPOSITION_PATH),
+            }
+        ],
+        "skips": [],
+    }
+    record["record_sha256"] = canonical_digest(record)
+    return record
+
+
 def build() -> tuple[dict, dict]:
     surface = load_json(SURFACE_PATH)
     executable = executable_surface()
@@ -977,22 +1042,16 @@ def build() -> tuple[dict, dict]:
         targets = sorted(set(ledger_targets) & ledger_ids)
         return [f"ledger:{target}" for target in targets] or ["ledger:toolkit-surface-census"]
 
-    def topic_targets(topic: dict) -> list[str]:
-        targets: list[str] = []
-        for family in topic.get("family_ids", []):
-            targets.extend(FAMILY_LEDGER.get(family, ()))
-        return targets or ["toolkit-surface-census"]
-
     for topic in surface["topics"]:
-        targets = topic_targets(topic)
         scope_items.append(
             {
                 "id": f"scope:topic:{topic['id']}",
                 "kind": "topic",
                 "source_id": topic["id"],
                 "source_sha256": topic["page"]["sha256"],
-                "obligation_ids": obligation_ids(targets),
-                "disposition": "provisional_obligation",
+                "obligation_ids": [],
+                "disposition": "nonfunctional_with_evidence",
+                "evidence_ids": [HELP_DISPOSITION_EVIDENCE_ID],
             }
         )
         for ordinal, heading in enumerate(topic["page"]["headings"]):
@@ -1002,8 +1061,9 @@ def build() -> tuple[dict, dict]:
                     "kind": "heading",
                     "source_id": f"{topic['id']}#heading-{ordinal}",
                     "source_sha256": heading["sha256"],
-                    "obligation_ids": obligation_ids(targets),
-                    "disposition": "pending_analysis",
+                    "obligation_ids": [],
+                    "disposition": "nonfunctional_with_evidence",
+                    "evidence_ids": [HELP_DISPOSITION_EVIDENCE_ID],
                 }
             )
         for ordinal, anchor in enumerate(topic["page"]["anchors"]):
@@ -1013,8 +1073,9 @@ def build() -> tuple[dict, dict]:
                     "kind": "anchor",
                     "source_id": f"{topic['id']}#anchor-{ordinal}",
                     "source_sha256": anchor.get("sha256", topic["page"]["sha256"]),
-                    "obligation_ids": obligation_ids(targets),
-                    "disposition": "pending_analysis",
+                    "obligation_ids": [],
+                    "disposition": "nonfunctional_with_evidence",
+                    "evidence_ids": [HELP_DISPOSITION_EVIDENCE_ID],
                 }
             )
     for dialog in surface["device_dialog_candidates"]:
@@ -1069,8 +1130,9 @@ def build() -> tuple[dict, dict]:
                 "source_path": row["source_path"],
                 "source_asset_sha256": canonical_digest(row["asset_sources"]),
                 "missing_html_targets": row["missing_html_targets"],
-                "obligation_ids": obligation_ids(["toolkit-surface-census"]),
-                "disposition": "pending_analysis",
+                "obligation_ids": [],
+                "disposition": "nonfunctional_with_evidence",
+                "evidence_ids": [HELP_DISPOSITION_EVIDENCE_ID],
             }
         )
     for command in surface["public_commands"]:
@@ -1281,6 +1343,7 @@ def build() -> tuple[dict, dict]:
     session_evidence = session_differential_evidence()
     session_tagged_evidence = session_tagged_wire_evidence()
     session_physical_evidence = session_physical_applicability_evidence()
+    help_disposition_evidence = help_documentation_disposition_evidence()
     scope_by_id = {item["id"]: item for item in scope_items}
     for function in functional_pilot(surface, contract_by_path):
         for scope_id in function["source_scope_item_ids"]:
@@ -1336,9 +1399,9 @@ def build() -> tuple[dict, dict]:
     for item in scope_items:
         by_kind[item["kind"]] = by_kind.get(item["kind"], 0) + 1
     source_inventory = [
-        {"id": "indexed_topics", "scope_kind": "topic", "count": by_kind["topic"], "resolved": False},
-        {"id": "page_headings", "scope_kind": "heading", "count": by_kind["heading"], "resolved": False},
-        {"id": "page_anchors", "scope_kind": "anchor", "count": by_kind["anchor"], "resolved": False},
+        {"id": "indexed_topics", "scope_kind": "topic", "count": by_kind["topic"], "resolved": True},
+        {"id": "page_headings", "scope_kind": "heading", "count": by_kind["heading"], "resolved": True},
+        {"id": "page_anchors", "scope_kind": "anchor", "count": by_kind["anchor"], "resolved": True},
         {
             "id": "device_dialog_candidates",
             "scope_kind": "dialog",
@@ -1348,7 +1411,7 @@ def build() -> tuple[dict, dict]:
             "dialog_map_unresolved": sum(row["status"] == "unresolved" for row in dialog_map.values()),
         },
         {"id": "macro_reference_leaves", "scope_kind": "macro_leaf", "count": by_kind["macro_leaf"], "resolved": True},
-        {"id": "unindexed_html", "scope_kind": "unindexed_html", "count": by_kind["unindexed_html"], "resolved": False},
+        {"id": "unindexed_html", "scope_kind": "unindexed_html", "count": by_kind["unindexed_html"], "resolved": True},
         {"id": "public_command_blocks", "scope_kind": "public_command", "count": by_kind["public_command"], "resolved": True},
         {"id": "cgate_primary_paths", "scope_kind": "cgate_primary_path", "count": by_kind["cgate_primary_path"], "resolved": True},
         {"id": "cgate_supplement_paths", "scope_kind": "cgate_supplement_path", "count": by_kind["cgate_supplement_path"], "resolved": True},
@@ -1369,7 +1432,12 @@ def build() -> tuple[dict, dict]:
     evidence = {
         "schema_version": 1,
         "target": ledger["target"],
-        "records": [session_evidence, session_tagged_evidence, session_physical_evidence],
+        "records": [
+            session_evidence,
+            session_tagged_evidence,
+            session_physical_evidence,
+            help_disposition_evidence,
+        ],
     }
     evidence_raw = (json.dumps(evidence, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     register = {
@@ -1386,6 +1454,7 @@ def build() -> tuple[dict, dict]:
             "toolkit_executable_surface": digest(EXECUTABLE_SURFACE_PATH),
             "toolkit_dialog_map": digest(DIALOG_MAP_PATH),
             "toolkit_command_class_map": digest(COMMAND_CLASS_MAP_PATH),
+            "toolkit_help_documentation_disposition": digest(HELP_DISPOSITION_PATH),
             "workflow_allocation_recipe": digest(WORKFLOW_ALLOCATION_RECIPE_PATH),
             "toolkit_executable_binary": executable["sources"]["executable"]["sha256"],
             "toolkit_map": executable["sources"]["map"]["sha256"],

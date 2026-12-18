@@ -223,13 +223,11 @@ class WorkflowAllocationTests(unittest.TestCase):
         self.assertFalse(register["census_complete"])
         self.assertEqual(register["denominator_version"], "provisional-2026-12-18.2")
         self.assertEqual(
-            sum(item["disposition"] != "provisional_obligation"
-                and item["disposition"] != "pending_analysis"
-                for item in register["scope_items"]),
-            13304,
+            Counter(item["disposition"] for item in register["scope_items"]),
+            {"functional_obligation": 13304, "nonfunctional_with_evidence": 8802},
         )
         self.assertEqual(
-            sum(item["resolved"] for item in register["source_inventory"]), 8
+            sum(item["resolved"] for item in register["source_inventory"]), 12
         )
         self.assertIn("workflow_allocation_recipe", register["source_digests"])
         self.assertIn("toolkit_command_class_map", register["source_digests"])
