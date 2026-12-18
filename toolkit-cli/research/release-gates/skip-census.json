@@ -9178,7 +9178,7 @@
       "native": "all",
       "gated_tests": 2,
       "native_runnable_tests": 2,
-      "native_selected_tests": 39,
+      "native_selected_tests": 41,
       "sites": [
         {
           "scope": "tests/test_programming.py::NativeProgrammingTest",
