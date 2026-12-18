@@ -35,6 +35,41 @@ def parse_event(raw: str) -> EventRecord:
     return EventRecord(category, text, raw)
 
 
+def _valid_event_mode(word):
+    """Match C-Gate 3.4's first event-mode token grammar.
+
+    Toolkit's listener sends bare downstream components (`c0`/`c1`/`s0`/`s1`
+    and `e+`/`e0`..`e9`) as well as full mode words. The native parser accepts
+    partial `e` forms and ignores bytes after the third component.
+    """
+    if word.upper() in ("ON", "OFF"):
+        return True
+    b = word.encode("ascii", errors="ignore")
+    if not b or b[0:1].lower() not in (b"e", b"s", b"c"):
+        return False
+    if b[0:1].lower() != b"e":
+        return len(b) == 2 and 48 <= b[1] <= 57
+    if len(b) == 1:
+        return True
+    if b[1:2] != b"+" and not 48 <= b[1] <= 57:
+        return False
+    if len(b) == 2:
+        return True
+    if b[2:3].lower() != b"s":
+        return False
+    if len(b) == 3:
+        return True
+    if not 48 <= b[3] <= 57:
+        return False
+    if len(b) == 4:
+        return True
+    if b[4:5].lower() != b"c":
+        return False
+    if len(b) == 5:
+        return True
+    return 48 <= b[5] <= 57
+
+
 class NativeEvents:
     def __init__(self, client):
         self.client = client
@@ -43,8 +78,10 @@ class NativeEvents:
         mode = _token(mode, "event mode")
         if mode.upper() in ("ON", "OFF"):
             mode = mode.upper()
-        elif not re.fullmatch(r"e[+0-9]s[01]c[01]", mode):
-            raise ValueError("Event mode must be ON, OFF or e[+0-9]s[01]c[01]")
+        elif not _valid_event_mode(mode):
+            raise ValueError(
+                "Event mode must be ON, OFF, a native component such as c0/s0/e+, "
+                "or an e[+0-9]s[0-9]c[0-9] mode word")
         response = self.client.command("EVENT " + mode)
         if response.code != 200:
             raise RuntimeError("Event subscription did not complete: " + response.final)

@@ -35,9 +35,15 @@ class EventTests(unittest.TestCase):
             self.assertEqual(monitor.read().text, "after")
             self.assertEqual(commands, [b"[1] EVENT e8s1c1\r\n", b"[2] GETSTATE //HOME/254\r\n"])
 
+    def test_toolkit_component_mode_words_are_sent_verbatim(self):
+        for word in ("c0", "c1", "s0", "s1", "e+", "e0", "e9", "e8s2c0", "e8s1c2", "e8s1c20", "e"):
+            with self.subTest(word=word), peer([[b"[1] 200 OK.\r\n"]]) as (address, commands), CGateClient(*address) as client:
+                NativeEvents(client).subscribe(word)
+            self.assertEqual(commands, [b"[1] EVENT " + word.encode("ascii") + b"\r\n"])
+
     def test_invalid_modes_rejected_without_io(self):
         monitor = NativeEvents(None)
-        for invalid in ("e10s1c1", "e8s2c0", "e8s1c2", "ON\nNOOP", "", None):
+        for invalid in ("e10s1c1", "e8sAc0", "bogus", "ON\nNOOP", "", None):
             with self.assertRaises(ValueError):
                 monitor.subscribe(invalid)
 
