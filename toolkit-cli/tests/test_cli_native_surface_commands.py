@@ -212,11 +212,15 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
         self.cli_argparse_failure("port", "probe", "socket", "127.0.0.1:1", "extra")
 
     def test_port_cniscan_streams_129_rows_and_finishes_on_130(self):
-        with peer([[b"[1] 129-10\r\n[1] 130 complete\r\n"]]) as ((host, port), sent):
+        row = b"[1] 129-ip-address=10.176.60.34 status=available port=0 type=CNIAC\r\n"
+        with peer([[row, b"[1] 130 complete\r\n"]]) as ((host, port), sent):
             result = self.cli(host, port, "port", "cniscan", "COM2")
         self.assertEqual(sent, [b"[1] port cniscan COM2\r\n"])
         self.assertEqual(result["operation"], "port-cniscan")
-        self.assertEqual(result["rows"], ["129-10", "130 complete"])
+        self.assertEqual(result["rows"], [
+            "129-ip-address=10.176.60.34 status=available port=0 type=CNIAC",
+            "130 complete",
+        ])
         self.assertTrue(result["cgate_accepted"])
 
     def test_port_cniscan_appends_the_recovered_fast_variant(self):
@@ -230,6 +234,13 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
             failure = self.cli_failure(host, port, "port", "cniscan", "COM2")
         self.assertEqual(sent, [b"[1] port cniscan COM2\r\n"])
         self.assertEqual(failure["reply_classification"], "unmodeled")
+
+    def test_port_cniscan_unrecorded_rows_fail_closed(self):
+        for row in (b"[1] 129-10\r\n", b"[1] 300-10 status=available port=0 type=CNI\r\n"):
+            with self.subTest(row=row), peer([[row, b"[1] 130 complete\r\n"]]) as ((host, port), sent):
+                failure = self.cli_failure(host, port, "port", "cniscan", "COM2")
+            self.assertEqual(sent, [b"[1] port cniscan COM2\r\n"])
+            self.assertEqual(failure["reply_classification"], "unmodeled")
 
     def test_port_cniscan_without_range_uses_native_optional_argument(self):
         with peer([[b"[1] 130 no CNIs found\r\n"]]) as ((host, port), sent):
@@ -250,6 +261,13 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
 
     def test_port_cniscan2_other_finish_fails_closed(self):
         with peer([[b"[1] 200 ok\r\n"]]) as ((host, port), sent):
+            failure = self.cli_failure(host, port, "port", "cniscan2", "192.0.2.1")
+        self.assertEqual(sent, [b"[1] port cniscan2 192.0.2.1\r\n"])
+        self.assertEqual(failure["reply_classification"], "unmodeled")
+
+    def test_port_cniscan2_unrecorded_rows_fail_closed(self):
+        row = b"[1] 129-ip-address=192.0.2.10 status=available\r\n"
+        with peer([[row, b"[1] 130 complete\r\n"]]) as ((host, port), sent):
             failure = self.cli_failure(host, port, "port", "cniscan2", "192.0.2.1")
         self.assertEqual(sent, [b"[1] port cniscan2 192.0.2.1\r\n"])
         self.assertEqual(failure["reply_classification"], "unmodeled")

@@ -281,6 +281,21 @@ def port_probe(client, name, address=None):
     _unmodeled(operation, command, response.final)
 
 
+def _validate_cniscan_reply(operation, command, response):
+    if response.status != 130 or not response.final.startswith("130 "):
+        _unmodeled(operation, command, response.final)
+    rows = list(response.lines)
+    continuation = rows[:-1] if rows and rows[-1] == response.final else rows
+    for row in continuation:
+        if (not row.startswith("129-") or "port=" not in row
+                or "status=" not in row or "type=" not in row):
+            _unmodeled(operation, command, response.final)
+    return {"operation": operation, "command": command, "sent": True,
+            "cgate_accepted": True, "rows": rows,
+            "response": response.final, "automatic_replay": False,
+            "device_effects_verified": False}
+
+
 def port_cniscan(client, name=None, fast=False):
     """Toolkit `port cniscan [range] [fast]`; row `130 ` finishes (issue #161)."""
     command = "port cniscan"
@@ -295,12 +310,7 @@ def port_cniscan(client, name=None, fast=False):
         _refused(operation, command, error.response)
     except RuntimeError as error:
         _transport_refusal(operation, command, error)
-    if response.status == 130:
-        return {"operation": operation, "command": command, "sent": True,
-                "cgate_accepted": True, "rows": list(response.lines),
-                "response": response.final, "automatic_replay": False,
-                "device_effects_verified": False}
-    _unmodeled(operation, command, response.final)
+    return _validate_cniscan_reply(operation, command, response)
 
 
 def port_cniscan2(client, interface=None, destination=None, fast=False):
@@ -319,12 +329,7 @@ def port_cniscan2(client, interface=None, destination=None, fast=False):
         _refused(operation, command, error.response)
     except RuntimeError as error:
         _transport_refusal(operation, command, error)
-    if response.status == 130:
-        return {"operation": operation, "command": command, "sent": True,
-                "cgate_accepted": True, "rows": list(response.lines),
-                "response": response.final, "automatic_replay": False,
-                "device_effects_verified": False}
-    _unmodeled(operation, command, response.final)
+    return _validate_cniscan_reply(operation, command, response)
 
 
 def port_iflist(client):
