@@ -390,6 +390,35 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
         self.assertTrue(result["cgate_accepted"])
         self.assertEqual(result["response"], "202 Done: //TEST/254/p/22")
 
+    def test_unit_do_psync_and_qsync_use_the_recovered_do_classes(self):
+        for operation, native in (("psync", "Psync"), ("qsync", "qsync")):
+            with self.subTest(operation=operation), \
+                    peer([[b"[1] 202 Done\r\n"]]) as ((host, port), sent):
+                result = self.cli(host, port, "unit-do", "//TEST/254/p/22", operation)
+            self.assertEqual(sent, [f"[1] DO //TEST/254/p/22 {native}\r\n".encode()])
+            self.assertEqual(result["operation"], f"unit-do-{operation}")
+            self.assertTrue(result["cgate_accepted"])
+            self.assertFalse(result["device_effects_verified"])
+            self.assertFalse(result["automatic_replay"])
+
+    def test_unit_do_psync_classifies_the_recorded_text_errors(self):
+        for reply in (b"[1] 401 Bad object\r\n", b"[1] 420 Access denied\r\n",
+                      b"[1] 408 No Catalog Available\r\n"):
+            with self.subTest(reply=reply), peer([[reply]]) as ((host, port), sent):
+                failure = self.cli_failure(host, port, "unit-do",
+                                           "//TEST/254/p/22", "psync")
+            self.assertEqual(sent, [b"[1] DO //TEST/254/p/22 Psync\r\n"])
+            self.assertEqual(failure["reply_classification"], "recorded")
+
+    def test_unit_do_qsync_classifies_the_recorded_refusal_codes(self):
+        for reply in (b"[1] 401 Bad object\r\n", b"[1] 408 Operation failed\r\n",
+                      b"[1] 420 Access denied\r\n"):
+            with self.subTest(reply=reply), peer([[reply]]) as ((host, port), sent):
+                failure = self.cli_failure(host, port, "unit-do",
+                                           "//TEST/254/p/22", "qsync")
+            self.assertEqual(sent, [b"[1] DO //TEST/254/p/22 qsync\r\n"])
+            self.assertEqual(failure["reply_classification"], "recorded")
+
     def test_unit_do_unmodeled_fails_closed(self):
         with peer([[b"[1] 200 OK.\r\n"]]) as ((host, port), sent):
             failure = self.cli_failure(host, port, "unit-do", "//TEST/254/p/22", "readrawvalues")

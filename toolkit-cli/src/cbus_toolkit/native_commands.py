@@ -420,20 +420,31 @@ def unit_parameter(client, address, parameter):
 
 
 def unit_do(client, address, operation_command):
-    """Toolkit's `do <unit> readrawvalues` (issues #161 and #162).
+    """Toolkit's `do <unit> readrawvalues`, `Psync` and `qsync` (issues #161/#162/#167).
 
-    Success requires the recorded ``202 Done`` row of the
-    SyncReadRawValuesSingleUnravel class; that class records no error
-    fragments, so server refusals here are honest unrecorded failures. This
-    sends one read-oriented unit command; op-stats persistence is not
-    verified here.
+    Success requires the recorded ``202 Done`` row. The recovered
+    SyncReadRawValuesSingleUnravel class records no error fragments, while
+    DoPsyncResetHardwareRecallResetOpStats owns the recorded Psync text errors
+    and DoQSync records the 401/408/420 refusal codes. This sends one unit
+    command; op-stats or physical persistence is not verified here.
     """
-    if operation_command != "readrawvalues":
-        raise ValueError("Supported DO operation: readrawvalues "
+    commands = {
+        "readrawvalues": ("readrawvalues", "unit-do-readrawvalues",
+                          "SyncReadRawValuesSingleUnravel records only the 202 Done success", (), ()),
+        "psync": ("Psync", "unit-do-psync",
+                  "DoPsyncResetHardwareRecallResetOpStats records the 401/420/408 text errors",
+                  (), DO_TEXT_ERROR_FRAGMENTS),
+        "qsync": ("qsync", "unit-do-qsync",
+                  "DoQSync records the 401/408/420 refusal codes", (401, 408, 420), ()),
+    }
+    if operation_command not in commands:
+        raise ValueError("Supported DO operations: readrawvalues, psync, qsync "
                          "(reset-hardware has its own gated command)")
-    command = f"DO {_token(address, 'unit address')} {operation_command}"
-    return _do_result(client, "unit-do-readrawvalues", command,
-                      error_provenance="SyncReadRawValuesSingleUnravel records only the 202 Done success")
+    native_command, operation, provenance, codes, fragments = commands[operation_command]
+    command = f"DO {_token(address, 'unit address')} {native_command}"
+    return _do_result(client, operation, command,
+                      error_provenance=provenance, error_codes=codes,
+                      error_fragments=fragments)
 
 
 def unit_reset_hardware(client, address):
@@ -447,15 +458,17 @@ def unit_reset_hardware(client, address):
     """
     command = f"DO {_token(address, 'unit address')} ResetHardware"
     return _do_result(client, "unit-reset-hardware", command,
-                      error_provenance=None)
+                      error_provenance=None,
+                      error_fragments=DO_TEXT_ERROR_FRAGMENTS)
 
 
-def _do_result(client, operation, command, error_provenance=None):
+def _do_result(client, operation, command, error_provenance=None,
+               error_codes=(), error_fragments=()):
     try:
         response = client.command(command)
     except CGateError as error:
         _refused(operation, command, error.response,
-                 fragments=DO_TEXT_ERROR_FRAGMENTS if error_provenance is None else ())
+                 codes=error_codes, fragments=error_fragments)
     except RuntimeError as error:
         _transport_refusal(operation, command, error)
     if (response.final == "202 Done"
