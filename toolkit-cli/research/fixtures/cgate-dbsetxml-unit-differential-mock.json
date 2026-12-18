@@ -15,7 +15,7 @@
     "path": "/Volumes/external/cbus-toolkit-storage-20260915-v2/rust-target/debug/cgate-mock",
     "sha256": "919b8c0cbbd410723bc345a34e3ba6d17f706d92e4458d1ee5295c9b38628f3b"
   },
-  "source_revision": "150ff93404153c999f02c98ba846a3f60785f829",
+  "source_revision": "8c4ecc3b102c5555dc0040d0151b59738a6f205c",
   "source_fingerprint": {
     ".github/workflows/ci.yml": "cd900a1beb029b5152460e0f2c8523722650e37cfe164f305e57bccc00385d82",
     "docs/cmqttd-cgate.md": "3ff4074924c5bb4156e72a0da857a57d509ee55e3dd7223c898c8af0e7e833e3",
