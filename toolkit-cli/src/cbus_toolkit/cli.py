@@ -1658,6 +1658,8 @@ def build_parser():
     p.add_argument("job", type=_cgate_token)
     config = cgops.add_parser("config", help="Read or set one native CONFIG object value with the recovered ConfigGet checks")
     cfops = config.add_subparsers(dest="remote_action", required=True)
+    p = cfops.add_parser("get", help="Read one global CONFIG value; a 303 row finishes")
+    p.add_argument("config_key", metavar="KEY")
     p = cfops.add_parser("obget", help="Read one object value; a 303 row finishes")
     p.add_argument("object")
     p.add_argument("object_key", metavar="KEY")
@@ -3109,7 +3111,9 @@ def _cgate(args):
             from .native_commands import start_background_job
             return start_background_job(client, args.job), 0
         if args.action == "config":
-            from .native_commands import config_obget, config_obset
+            from .native_commands import config_get, config_obget, config_obset
+            if args.remote_action == "get":
+                return config_get(client, args.config_key), 0
             if args.remote_action == "obget":
                 return config_obget(client, args.object, args.object_key), 0
             return config_obset(client, args.object, args.object_key, args.value), 0

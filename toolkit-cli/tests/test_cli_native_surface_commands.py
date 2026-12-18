@@ -102,6 +102,24 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
 
     # -- config obget / obset ---------------------------------------------------
 
+    def test_config_get_streams_rows_and_finishes_on_303(self):
+        with peer([[b"[1] 303 sync-time=yes\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "config", "get", "sync-time")
+        self.assertEqual(sent, [b"[1] config get sync-time\r\n"])
+        self.assertEqual(result["operation"], "config-get")
+        self.assertTrue(result["cgate_accepted"])
+        self.assertEqual(result["response"], "303 sync-time=yes")
+
+    def test_config_get_classifies_recorded_errors_and_rejects_unmodeled(self):
+        for reply in (b"[1] 400 Syntax Error\r\n", b"[1] 401 Bad object or device ID\r\n"):
+            with self.subTest(reply=reply), peer([[reply]]) as ((host, port), sent):
+                failure = self.cli_failure(host, port, "config", "get", "sync-time")
+            self.assertEqual(sent, [b"[1] config get sync-time\r\n"])
+            self.assertEqual(failure["reply_classification"], "recorded")
+        with peer([[b"[1] 200 OK.\r\n"]]) as ((host, port), sent):
+            failure = self.cli_failure(host, port, "config", "get", "sync-time")
+        self.assertEqual(failure["reply_classification"], "unmodeled")
+
     def test_config_obget_streams_rows_and_finishes_on_303(self):
         with peer([[b"[1] 300-x=toolkit.hello\r\n[1] 303 test\r\n"]]) as ((host, port), sent):
             result = self.cli(host, port, "config", "obget", "//TEST/254", "project.default")

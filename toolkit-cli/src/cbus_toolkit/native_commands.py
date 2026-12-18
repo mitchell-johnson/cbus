@@ -169,6 +169,26 @@ def start_background_job(client, job):
     _unmodeled(operation, command, response.final)
 
 
+def config_get(client, key):
+    """Toolkit `config get <key>`; a `303 <key>=<value>` row finishes (issue #173)."""
+    command = f"config get {_token(key, 'config key')}"
+    operation = "config-get"
+    try:
+        response = client.command(command)
+    except CGateError as error:
+        _refused(operation, command, error.response,
+                 fragments=("400 Syntax Error", "401 Bad object or device ID"))
+    except RuntimeError as error:
+        _transport_refusal(operation, command, error)
+    if (response.status == 303 and isinstance(response.final, str)
+            and response.final.startswith("303 ")):
+        return {"operation": operation, "command": command, "sent": True,
+                "cgate_accepted": True, "rows": list(response.lines),
+                "response": response.final, "automatic_replay": False,
+                "device_effects_verified": False}
+    _unmodeled(operation, command, response.final)
+
+
 def config_obget(client, object_path, key):
     """Toolkit `config obget <object> <key>`; a `303 ` row finishes (issue #161)."""
     command = f"config obget {_token(object_path, 'object')} {_token(key, 'key')}"
