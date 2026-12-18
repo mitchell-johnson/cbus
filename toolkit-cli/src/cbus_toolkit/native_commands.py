@@ -527,6 +527,31 @@ def unit_id(client, address, attribute):
                                       "reply_classification": "unmodeled"}))
 
 
+TRANSFORM_PROGRESS_FRAGMENTS = (
+    "DBVersions match",
+    "Transform from",
+    "Calculated transform list:",
+    "Transform with XSLT file:",
+    "current DBVersion is:",
+    "wanted DBVersion is:",
+)
+
+
+def _transform_reply_problem(response):
+    final = getattr(response, "final", None)
+    if isinstance(final, str) and not final.upper().startswith("200 OK"):
+        return final
+    for row in getattr(response, "lines", None) or ():
+        if not isinstance(row, str):
+            continue
+        if row.upper().startswith("200 OK"):
+            continue
+        if not row.startswith("199-") or not any(
+                fragment in row for fragment in TRANSFORM_PROGRESS_FRAGMENTS):
+            return row
+    return None
+
+
 def transform_migrate_sql(client, name):
     """Run Toolkit's recovered `TRANSFORM MIGRATE_SQL <project>` (issue #160).
 
@@ -557,6 +582,9 @@ def transform_migrate_sql(client, name):
         # Toolkit's transform rows end on the "200 OK" row; anything else
         # finishing first (for example a lone "199 " row) fails closed.
         _unmodeled(operation, command, response.final)
+    problem = _transform_reply_problem(response)
+    if problem is not None:
+        _unmodeled(operation, command, problem)
     receipt = {"operation": operation, "command": command, "sent": True,
                "accepted": True, "cgate_accepted": True,
                "status": response.status, "rows": list(response.lines),

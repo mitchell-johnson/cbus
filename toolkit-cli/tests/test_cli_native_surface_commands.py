@@ -554,6 +554,19 @@ class TransformMigrateSqlTests(ToolkitCommandFamilyTests):
         self.assertEqual(sent, [b"[1] TRANSFORM MIGRATE_SQL SERVER\r\n"])
         self.assertEqual(failure["reply_classification"], "unmodeled")
 
+    def test_transform_migrate_sql_rejects_unrecorded_rows_and_final_text(self):
+        cases = (
+            (b"[1] 300-unrecorded\r\n[1] 200 OK.\r\n", b"300-unrecorded"),
+            (b"[1] 199-unknown row\r\n[1] 200 OK.\r\n", b"199-unknown row"),
+            (b"[1] 200 Maybe\r\n", b"200 Maybe"),
+        )
+        for wire, detail in cases:
+            with self.subTest(wire=wire), peer([[wire]]) as ((host, port), sent):
+                failure = self.cli_failure(host, port, "project", "transform-migrate-sql", "SERVER")
+            self.assertEqual(sent, [b"[1] TRANSFORM MIGRATE_SQL SERVER\r\n"])
+            self.assertEqual(failure["reply_classification"], "unmodeled")
+            self.assertIn(detail.decode(), json.dumps(failure))
+
     def test_transform_migrate_sql_name_length_is_verified_before_sending(self):
         with peer([[b"[1] 200 OK.\r\n"]]) as ((host, port), sent):
             failure = self.cli_failure(host, port, "project", "transform-migrate-sql", "WAYTOLONG")
