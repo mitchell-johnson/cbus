@@ -700,7 +700,9 @@ class NativeNetworks:
             )
         except RuntimeError as error:
             _family_transport_refusal(operation, command, error)
-        if response.status == 200 and "OK" in response.final:
+        if (response.status == 200
+                and isinstance(response.final, str)
+                and response.final.startswith("200 OK")):
             receipt = _family_receipt()
             receipt.update({"operation": operation, "command": command,
                             "cgate_accepted": True, "response": response.final})

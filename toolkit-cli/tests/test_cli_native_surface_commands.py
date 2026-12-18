@@ -794,11 +794,12 @@ class NetworkProjectIdentityTests(ToolkitCommandFamilyTests):
         self.assertEqual(failure["reply_classification"], "recorded")
 
     def test_network_set_project_identity_unmodeled_finish_fails_closed(self):
-        with peer([[b"[1] 200 unexpected\r\n"]]) as ((host, port), sent):
-            failure = self.cli_failure(host, port, "network", "set-project",
-                                       "//TEST/254", "TEST")
-        self.assertEqual(sent, [b"[1] NET SET_PROJECT_IDENTIFY //TEST/254 TEST\r\n"])
-        self.assertEqual(failure["reply_classification"], "unmodeled")
+        for reply in (b"[1] 200 unexpected\r\n", b"[1] 200 NOT OK\r\n"):
+            with self.subTest(reply=reply), peer([[reply]]) as ((host, port), sent):
+                failure = self.cli_failure(host, port, "network", "set-project",
+                                           "//TEST/254", "TEST")
+            self.assertEqual(sent, [b"[1] NET SET_PROJECT_IDENTIFY //TEST/254 TEST\r\n"])
+            self.assertEqual(failure["reply_classification"], "unmodeled")
 
 
 class NetworkCommissioningReplyTests(ToolkitCommandFamilyTests):
