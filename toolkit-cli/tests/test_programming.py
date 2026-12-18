@@ -323,6 +323,7 @@ class ProgrammingTest(unittest.TestCase):
     def test_parse_values_preserves_equals_and_trailing_padding(self):
         reply = Reply(("315-Name=A=B   ", "315 GroupAddress=0x1 0xff"), 315)
         self.assertEqual(parameter_values(reply), {"Name": "A=B   ", "GroupAddress": "0x1 0xff"})
+        self.assertEqual(parameter_values(Reply(("315 ",), 315)), {})
         with self.assertRaises(ProgrammingError):
             parameter_values(Reply(("315-Name=a", "315 Name=b"), 315))
         with self.assertRaises(ProgrammingError):

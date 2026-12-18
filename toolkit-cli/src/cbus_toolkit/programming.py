@@ -130,6 +130,8 @@ def parameter_values(reply: Any) -> dict[str, str]:
     for code, message in _rows(reply):
         if code != 315:
             continue
+        if not message:
+            continue
         name, separator, value = message.partition("=")
         if not separator or not name:
             raise ProgrammingError("Malformed native parameter response")

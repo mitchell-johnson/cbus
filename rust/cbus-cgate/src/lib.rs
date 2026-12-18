@@ -692,7 +692,12 @@ fn coded_rows(
 /// row to emit and retains its explicit 200 completion.
 fn parameter_reply(tag: &str, mut values: Vec<String>) -> Response {
     let Some(last) = values.pop() else {
-        return ok(tag, vec![], "200 OK");
+        return Response {
+            tag: tag.to_string(),
+            lines: Vec::new(),
+            final_text: "315 ".to_string(),
+            status: 315,
+        };
     };
     Response {
         tag: tag.to_string(),
@@ -16000,6 +16005,9 @@ mod tests {
         // NEW keeps identity out of the parameter namespace (native
         // `PP GET *` carries no identity rows; export reads the struct).
         assert_eq!(s.handle("[10] PP NEW S1 KEY1 1.2.67").status, 200);
+        let empty = s.handle("[10b] PP GET S1 *");
+        assert_eq!(empty.status, 315);
+        assert_eq!(empty.final_text, "315 ");
         assert_eq!(s.handle("[11] PP GET S1 UnitType").status, 460);
         // SET then read back the full table, including an mK-escaped
         // space end to end over the wire shapes.
