@@ -104,7 +104,8 @@ _PP_COMMAND_TIMEOUTS = {
 # commands keep their existing generic handling.
 _PP_SUCCESS_200 = {
     ("PP", "LOCK"), ("PP", "START"), ("PP", "END"), ("PP", "UNLOCK"),
-    ("PP", "CANCEL_LOCK"), ("PP", "SAVE"), ("PP", "SAVE_TO_SOURCE"),
+    ("PP", "CANCEL_LOCK"), ("PP", "LOAD"), ("PP", "SAVE"),
+    ("PP", "SAVE_TO_SOURCE"), ("PP", "SET"), ("PP", "RESET_TO_DEFAULTS"),
 }
 
 

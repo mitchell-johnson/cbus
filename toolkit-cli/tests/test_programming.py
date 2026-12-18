@@ -372,6 +372,10 @@ class ProgrammingTest(unittest.TestCase):
             ("PP END S", Reply()),
             ("PP UNLOCK L", Reply()),
             ("PP CANCEL_LOCK //CLI_TEST/254", Reply()),
+            ("PP LOAD S /db//CLI_TEST/254/p/20", Reply(("120-read 1/1", "200 OK."))),
+            ("PP SET S Name x", Reply()),
+            ("PP RESET_TO_DEFAULTS S", Reply()),
+            ("PP SAVE S /db//CLI_TEST/254/p/20", Reply(("120-saved 1/1", "200 OK."))),
             ("PP LOAD_FROM_FILE S KEY4.xml", Reply()),
         )
         for command, reply in accepted:
@@ -386,6 +390,11 @@ class ProgrammingTest(unittest.TestCase):
             ("PP UNITS", Reply(("122 wrong",), 122)),
             ("PP LOCK L //CLI_TEST/254", Reply(("201 Created",), 201)),
             ("PP UNLOCK L", Reply(("201 Created",), 201)),
+            ("PP LOAD S /db//CLI_TEST/254/p/20", Reply(("201 Created",), 201)),
+            ("PP LOAD S /db//CLI_TEST/254/p/20", Reply(("300 Pending",), 300)),
+            ("PP SET S Name x", Reply(("201 Created",), 201)),
+            ("PP RESET_TO_DEFAULTS S", Reply(("201 Created",), 201)),
+            ("PP SAVE S /db//CLI_TEST/254/p/20", Reply(("300 Pending",), 300)),
             ("PP LOAD_FROM_FILE S KEY4.xml", Reply(("200 Maybe",), 200)),
         )
         for command, reply in rejected:
