@@ -617,6 +617,42 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
         self.assertIn("Could not read unit ID", json.dumps(failure))
 
 
+class StartBackgroundJobTests(ToolkitCommandFamilyTests):
+    """Toolkit's recovered StartBackgroundJob reply check (#172)."""
+
+    def test_start_background_job_accepts_recorded_200_ok(self):
+        with peer([[b"[1] 200 OK.\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "start-background-job", "XmlToSqlTransformJob")
+        self.assertEqual(sent, [b"[1] START_BACKGROUND_JOB XmlToSqlTransformJob\r\n"])
+        self.assertEqual(result["operation"], "start-background-job")
+        self.assertTrue(result["cgate_accepted"])
+        self.assertFalse(result["device_effects_verified"])
+        self.assertFalse(result["automatic_replay"])
+
+    def test_start_background_job_classifies_recorded_refusals(self):
+        cases = (
+            (b"[1] 408 Operation failed\r\n", "408"),
+            (b"[1] 420 Access denied\r\n", "420"),
+            (b"[1] 400 Syntax Error: Invalid parameter : The background job is not defined.\r\n", "400"),
+        )
+        for reply, code in cases:
+            with self.subTest(code=code), peer([[reply]]) as ((host, port), sent):
+                failure = self.cli_failure(host, port, "start-background-job", "Nope")
+            self.assertEqual(sent, [b"[1] START_BACKGROUND_JOB Nope\r\n"])
+            self.assertFalse(failure["cgate_accepted"])
+            self.assertEqual(failure["reply_classification"], "recorded")
+
+    def test_start_background_job_unrecorded_finish_fails_closed(self):
+        for reply in (b"[1] 200 Accepted\r\n", b"[1] 201 Created\r\n"):
+            with self.subTest(reply=reply), peer([[reply]]) as ((host, port), sent):
+                failure = self.cli_failure(host, port, "start-background-job", "XmlToSqlTransformJob")
+            self.assertEqual(sent, [b"[1] START_BACKGROUND_JOB XmlToSqlTransformJob\r\n"])
+            self.assertEqual(failure["reply_classification"], "unmodeled")
+
+    def test_start_background_job_rejects_control_tokens_before_connecting(self):
+        self.cli_argparse_failure("start-background-job", "bad\nNOOP")
+
+
 if __name__ == "__main__":
     unittest.main()
 

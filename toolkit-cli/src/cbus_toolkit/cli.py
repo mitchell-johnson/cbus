@@ -69,6 +69,15 @@ def _kfi_value(value):
     return result
 
 
+def _cgate_token(value):
+    if (not isinstance(value, str) or not value
+            or any(character.isspace() or ord(character) < 32
+                   or character in '"\x7f' for character in value)):
+        raise argparse.ArgumentTypeError(
+            "Argument must be one nonempty C-Gate token without whitespace or quotes")
+    return value
+
+
 def _non_ff_byte(value):
     result = _byte(value)
     if result == 255:
@@ -1645,6 +1654,8 @@ def build_parser():
     trigger_parser.add_argument("--spec-dir", type=Path, default=os.environ.get("CBUS_UNITSPEC_DIR"))
     scene_trigger_options(trigger_parser)
     cgops.add_parser("apiver", help="Report the C-Gate protocol-version handshake Toolkit demands before use")
+    p = cgops.add_parser("start-background-job", help="Start one named C-Gate background job with the recovered checks")
+    p.add_argument("job", type=_cgate_token)
     config = cgops.add_parser("config", help="Read or set one native CONFIG object value with the recovered ConfigGet checks")
     cfops = config.add_subparsers(dest="remote_action", required=True)
     p = cfops.add_parser("obget", help="Read one object value; a 303 row finishes")
@@ -3003,7 +3014,7 @@ def _cgate(args):
                     if line.strip() and not line.lstrip().startswith(("#", "//"))]
         if not commands:
             raise ValueError("Command file is empty")
-    elif args.action not in ("project", "database", "unit", "physical-pp", "dali", "cgl", "network", "label", "conversion", "events", "trigger", "enable", "scene", "address", "serials", "edlt-labels", "edlt-label-audit", "edlt-widget-groups", "file-upload", "edlt-project-images", "apiver", "config", "port", "id", "send"):
+    elif args.action not in ("project", "database", "unit", "physical-pp", "dali", "cgl", "network", "label", "conversion", "events", "trigger", "enable", "scene", "address", "serials", "edlt-labels", "edlt-label-audit", "edlt-widget-groups", "file-upload", "edlt-project-images", "apiver", "start-background-job", "config", "port", "id", "send"):
         tokens = ["TERMINATERAMP" if args.action == "stop" else args.action.upper(), args.address]
         if args.action == "get":
             tokens.append(args.attribute)
@@ -3094,6 +3105,9 @@ def _cgate(args):
         if args.action == "apiver":
             from .native_commands import apiver as native_apiver
             return native_apiver(client), 0
+        if args.action == "start-background-job":
+            from .native_commands import start_background_job
+            return start_background_job(client, args.job), 0
         if args.action == "config":
             from .native_commands import config_obget, config_obset
             if args.remote_action == "obget":

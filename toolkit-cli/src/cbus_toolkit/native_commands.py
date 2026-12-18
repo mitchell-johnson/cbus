@@ -142,6 +142,33 @@ def apiver(client):
     _unmodeled(operation, command, final)
 
 
+def start_background_job(client, job):
+    """Toolkit `START_BACKGROUND_JOB <job>` (StartBackgroundJob, issue #172).
+
+    The recovered class accepts the recorded `200 OK` completion and rejects
+    408/420. Native C-Gate answers an undefined job with the recovered 400
+    background-job-not-defined syntax row, which is classified as recorded.
+    """
+    command = f"START_BACKGROUND_JOB {_token(job, 'background job')}"
+    operation = "start-background-job"
+    try:
+        response = client.command(command)
+    except CGateError as error:
+        _refused(operation, command, error.response, codes=(408, 420),
+                 fragments=("The background job is not defined.",
+                            "background-job-not-defined"))
+    except RuntimeError as error:
+        _transport_refusal(operation, command, error)
+    if (response.status == 200 and isinstance(response.final, str)
+            and response.final.startswith("200 OK")):
+        return {"operation": operation, "command": command, "sent": True,
+                "cgate_accepted": True, "rows": list(response.lines),
+                "response": response.final, "automatic_replay": False,
+                "device_effects_verified": False,
+                "durable_effect_verified": False}
+    _unmodeled(operation, command, response.final)
+
+
 def config_obget(client, object_path, key):
     """Toolkit `config obget <object> <key>`; a `303 ` row finishes (issue #161)."""
     command = f"config obget {_token(object_path, 'object')} {_token(key, 'key')}"
