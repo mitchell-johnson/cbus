@@ -190,12 +190,19 @@ class BusFixtureTests(unittest.TestCase):
                      "Select pinned Java11/vendor for owned original C-Gate unravel capture")
 class NativeRecaptureTests(unittest.TestCase):
     def test_owned_native_recapture_matches_committed_outcomes(self):
+        committed = load()["cases"]
         with tempfile.TemporaryDirectory() as directory:
-            output = Path(directory) / "cases.json"
-            subprocess.run([sys.executable, str(SCRIPT), "--output", str(output), "--runtime", directory],
-                           check=True, cwd=ROOT / "toolkit-cli", timeout=900)
-            fresh = json.loads(output.read_text())["cases"]
-        for name, case in load()["cases"].items():
+            fresh = {}
+            for name in committed:
+                output = Path(directory) / f"{name}.json"
+                # Give every disposable project its own owned daemon and
+                # fixture so native background teardown from an earlier case
+                # cannot race the next PCI transaction under load.
+                subprocess.run([sys.executable, str(SCRIPT), "--case", name,
+                                "--output", str(output), "--runtime", directory],
+                               check=True, cwd=ROOT / "toolkit-cli", timeout=900)
+                fresh.update(json.loads(output.read_text())["cases"])
+        for name, case in committed.items():
             with self.subTest(name=name):
                 for key in ("status", "reply", "after_topology", "co_operations", "store_operations"):
                     self.assertEqual(fresh[name][key], case[key])
