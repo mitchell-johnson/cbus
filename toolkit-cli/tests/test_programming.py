@@ -19,6 +19,10 @@ class Reply:
     code: int = 200
 
 
+def xml_reply(body="<Parameters/>"):
+    return Reply(("343-Begin XML Snippet", f"347-{body}", "344 End XML Snippet"), 344)
+
+
 class Client:
     def __init__(self):
         self.commands = []
@@ -123,6 +127,10 @@ class ProgrammingTest(unittest.TestCase):
                 return self.command(command)
 
         client = TimeoutClient()
+        client.responses["PP INFO S *"] = xml_reply()
+        client.responses["PP GET_UNIT_SPEC KEY4.xml"] = xml_reply()
+        client.responses["PP GET S *"] = Reply(("315 UnitName=Alice",), 315)
+        client.responses["PP QUICKGET //CLI_TEST/254/p/20 UnitName"] = Reply(("315 UnitName=Alice",), 315)
         programmer = Programmer(client)
         expected = {
             "PP LOAD S /db//TEST/254/p/20": 60.0,
@@ -162,6 +170,38 @@ class ProgrammingTest(unittest.TestCase):
             with self.subTest(command=command, reply=reply):
                 self.client.responses[command] = reply
                 with self.assertRaises(ProgrammingCommandError):
+                    self.programmer._run(command)
+        for command, reply in (
+            ("PP GET S *", Reply()),
+            ("PP GET S *", Reply(("315 UnitName=Alice", "200 OK."), 315)),
+            ("PP QUICKGET //CLI_TEST/254/p/20 UnitName", Reply()),
+        ):
+            with self.subTest(command=command, reply=reply):
+                self.client.responses[command] = reply
+                with self.assertRaises(ProgrammingError):
+                    self.programmer._run(command)
+
+    def test_managed_pp_xml_envelopes_require_the_recorded_343_347_344_shape(self):
+        accepted = (
+            ("PP INFO S *", xml_reply()),
+            ("PP GET_UNIT_SPEC KEY4.xml", xml_reply()),
+            ("PP GET_UNIT_CATALOG", xml_reply("<CBusUnits/>")),
+        )
+        for command, reply in accepted:
+            with self.subTest(command=command):
+                self.client.responses[command] = reply
+                self.assertIs(self.programmer._run(command), reply)
+        rejected = (
+            ("PP INFO S *", Reply()),
+            ("PP INFO S *", Reply(("343-Begin XML Snippet", "347-<Parameters/>", "344 End XML Snippet"), 200)),
+            ("PP GET_UNIT_SPEC KEY4.xml", Reply(("343-Begin XML Snippet", "344 End XML Snippet"), 344)),
+            ("PP GET_UNIT_CATALOG", Reply(("347-<CBusUnits/>", "344 End XML Snippet"), 344)),
+            ("PP GET_UNIT_CATALOG", Reply(("343-Begin XML Snippet", "347-<CBusUnits/>", "200 OK."), 344)),
+        )
+        for command, reply in rejected:
+            with self.subTest(command=command, reply=reply):
+                self.client.responses[command] = reply
+                with self.assertRaises(ProgrammingError):
                     self.programmer._run(command)
 
     def test_failed_start_unlocks_successfully_acquired_lock(self):
@@ -298,6 +338,8 @@ class ProgrammingTest(unittest.TestCase):
             xml_text(Reply())
 
     def test_session_command_builders(self):
+        self.client.responses["PP INFO CLI_TEST_SESSION GroupAddress"] = xml_reply()
+        self.client.responses["PP GET CLI_TEST_SESSION *"] = Reply(("315 UnitName=Alice",), 315)
         with self.session() as session:
             session.load_from_file("KEY4.xml")
             session.info("GroupAddress")
@@ -313,6 +355,9 @@ class ProgrammingTest(unittest.TestCase):
     def test_programmer_command_builders(self):
         self.client.responses["PP LIST_LOCK"] = Reply(("122 no open locks",), 122)
         self.client.responses["PP UNITS"] = Reply(("122 no open sessions",), 122)
+        self.client.responses["PP GET_UNIT_SPEC KEY4.xml"] = xml_reply()
+        self.client.responses["PP GET_UNIT_CATALOG"] = xml_reply("<CBusUnits/>")
+        self.client.responses["PP QUICKGET //CLI_TEST/254/p/20 *"] = Reply(("315 UnitName=Alice",), 315)
         self.programmer.list_locks(); self.programmer.units(); self.programmer.get_unit_spec("KEY4.xml"); self.programmer.get_unit_catalog(); self.programmer.reload_catalog(); self.programmer.catalog_info(); self.programmer.list_catalog_numbers("KEY4", "1.2.67"); self.programmer.patch_version(debug=True); self.programmer.write_patch("/db//CLI_TEST/254/p/20", 16, simulate=True); self.programmer.quickget("//CLI_TEST/254/p/20"); self.programmer.cancel_lock("//CLI_TEST/254")
         self.assertEqual(self.client.commands, ["PP LIST_LOCK", "PP UNITS", "PP GET_UNIT_SPEC KEY4.xml", "PP GET_UNIT_CATALOG", "PP RELOAD_CATALOG", "PP CATALOG_INFO", "PP LIST_CATALOG_NUMBERS KEY4 1.2.67", "PP PATCH_VERSION debug", "PP WRITE_PATCH /db//CLI_TEST/254/p/20 10 simulate", "PP QUICKGET //CLI_TEST/254/p/20 *", "PP CANCEL_LOCK //CLI_TEST/254"])
 

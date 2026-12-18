@@ -170,6 +170,17 @@ def _validate_managed_pp_reply(head: list[str], reply: Any,
             raise ProgrammingError(
                 f"Managed {key[1]} reply status {code} is not the recorded 200: {final}")
         return
+    if key in (("PP", "GET"), ("PP", "QUICKGET")):
+        if code != 315 or not rows or rows[-1][0] != 315:
+            raise ProgrammingError(
+                f"Managed PP {key[1]} did not finish on the recorded 315 row: {final}")
+        return
+    if key == ("PP", "INFO") or key in (("PP", "GET_UNIT_SPEC"), ("PP", "GET_UNIT_CATALOG")):
+        if (code != 344 or not rows or rows[-1][0] != 344
+                or rows[0][0] != 343 or not any(row_code == 347 for row_code, _ in rows)):
+            raise ProgrammingError(
+                f"Managed PP {key[1]} did not return the recorded 343/347/344 XML envelope: {final}")
+        return
     if key == ("PP", "LOAD_FROM_FILE"):
         if code != 200 or not final.upper().startswith("200 OK"):
             raise ProgrammingError(
