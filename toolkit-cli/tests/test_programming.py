@@ -112,6 +112,43 @@ class ProgrammingTest(unittest.TestCase):
                 self.client.responses[command] = reply
                 self.assertIs(self.programmer._run(command), reply)
 
+    def test_managed_pp_timeouts_match_recovered_client_limits(self):
+        class TimeoutClient(Client):
+            def __init__(self):
+                super().__init__()
+                self.timeouts = []
+
+            def command_with_timeout(self, command, timeout):
+                self.timeouts.append((command, timeout))
+                return self.command(command)
+
+        client = TimeoutClient()
+        programmer = Programmer(client)
+        expected = {
+            "PP LOAD S /db//TEST/254/p/20": 60.0,
+            "PP SAVE S /db//TEST/254/p/20": 20.0,
+            "PP SAVE_TO_SOURCE S": 20.0,
+            "PP INFO S *": 15.0,
+            "PP GET_UNIT_SPEC KEY4.xml": 15.0,
+        }
+        for command, timeout in expected.items():
+            with self.subTest(command=command):
+                client.timeouts.clear()
+                programmer._run(command)
+                self.assertEqual(client.timeouts, [(command, timeout)])
+                self.assertEqual(client.commands[-1], command)
+        for command in ("PP GET S *", "PP QUICKGET //CLI_TEST/254/p/20 UnitName",
+                        "PP SET S Name x", "PP LOAD_FROM_FILE S KEY4.xml"):
+            with self.subTest(command=command):
+                client.timeouts.clear()
+                programmer._run(command)
+                self.assertEqual(client.timeouts, [])
+                self.assertEqual(client.commands[-1], command)
+        client.cgate_timeout_explicit = True
+        client.timeouts.clear()
+        programmer._run("PP LOAD S x")
+        self.assertEqual(client.timeouts, [])
+
     def test_pp_get_462_advisory_requires_continuation_and_315_finish(self):
         warning = "462-Parameter 'Application' value '-1 0' was reset to default value '$38 $FF' as it is out of range '$00' to '$FF'"
         for command, reply in (

@@ -280,6 +280,30 @@ class CGateTests(unittest.TestCase):
                     client.command("SET target level 255")
             self.assertEqual(sent, [b"[1] SET target level 255\r\n"])
 
+    def test_command_timeout_override_bounds_only_that_command(self):
+        with peer([[b"[1] 200 OK\r\n"]], pause=0.06) as (address, sent):
+            with CGateClient(*address, timeout=0.02) as client:
+                reply = client.command("NOOP", timeout=0.3)
+                self.assertEqual(reply.final, "200 OK")
+                self.assertTrue(client.connected)
+            self.assertEqual(sent, [b"[1] NOOP\r\n"])
+        with peer([[b"[1] 200 OK\r\n"]], pause=0.12) as (address, sent):
+            with CGateClient(*address, timeout=0.5) as client:
+                with self.assertRaisesRegex(RuntimeError, "timed out"):
+                    client.command_with_timeout("NOOP", 0.03)
+                self.assertFalse(client.connected)
+            self.assertEqual(sent, [b"[1] NOOP\r\n"])
+
+    def test_command_timeout_override_rejects_invalid_values_before_send(self):
+        with peer([[b"[1] 200 OK\r\n"]]) as (address, sent):
+            with CGateClient(*address) as client:
+                for bad in (0, -1, True, float("nan"), float("inf")):
+                    with self.assertRaises(ValueError):
+                        client.command("NOOP", timeout=bad)
+                reply = client.command("NOOP")
+                self.assertEqual(reply.final, "200 OK")
+            self.assertEqual(sent, [b"[1] NOOP\r\n"])
+
     def test_deadline_is_not_extended_by_incoming_lines(self):
         with peer([[b"[1] 300-first\r\n", 0.035, b"[1] 300-second\r\n",
                     0.035, b"[1] 300 final\r\n"]]) as (address, _):

@@ -24,6 +24,12 @@ _EVENT = re.compile(r"^(?:#[esc]#(?: |$)|[0-9]{8}-[0-9]{6}(?:\.[0-9]{3})? [789][
 _OVERFLOW = "###!!!Event buffer overflow. Events have been missed.!!!###"
 
 
+def _validated_timeout(timeout: float) -> float:
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("C-Gate timeout must be positive and finite")
+    return float(timeout)
+
+
 @dataclass(frozen=True)
 class CGateResponse:
     """Reply lines have their command tag removed but retain status prefixes."""
@@ -73,8 +79,7 @@ class CGateClient:
             raise ValueError("C-Gate host is required")
         if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
             raise ValueError("C-Gate port must be in 1..65535")
-        if not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
-            raise ValueError("C-Gate timeout must be positive and finite")
+        timeout = _validated_timeout(timeout)
         for limit in (max_line_bytes, max_response_bytes, max_response_lines, max_events):
             if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
                 raise ValueError("C-Gate limits must be positive integers")
@@ -194,13 +199,18 @@ class CGateClient:
             return True
         return False
 
-    def command(self, command: str) -> CGateResponse:
+    def command(self, command: str, *, timeout: float | None = None) -> CGateResponse:
         """Execute one command, returning its complete reply or raising RuntimeError.
 
         LOGIN reply text is redacted because some servers echo authentication
-        arguments. Invalid input is rejected before any bytes are sent.
+        arguments. Invalid input is rejected before any bytes are sent. The
+        optional timeout overrides the client default for this command only.
         """
-        return self._command(command)
+        return self._command(command, timeout=timeout)
+
+    def command_with_timeout(self, command: str, timeout: float) -> CGateResponse:
+        """Execute one command with an explicit per-command timeout."""
+        return self.command(command, timeout=timeout)
 
     def command_document(self, command: str, document: str) -> CGateResponse:
         """Send one C-Gate here document under the command's response ID.
@@ -233,7 +243,9 @@ class CGateClient:
         return self._command(command + " << " + delimiter,
                              body + delimiter.encode("ascii") + b"\r\n")
 
-    def _command(self, command: str, document_wire: bytes = b"") -> CGateResponse:
+    def _command(self, command: str, document_wire: bytes = b"",
+                 *, timeout: float | None = None) -> CGateResponse:
+        effective_timeout = self.timeout if timeout is None else _validated_timeout(timeout)
         if not isinstance(command, str) or not command.strip():
             raise ValueError("C-Gate command must be a nonempty string")
         if any(ord(c) < 32 and c != "\t" or ord(c) == 127 for c in command):
@@ -254,7 +266,7 @@ class CGateClient:
             if len(wire) > self.max_line_bytes:
                 raise ValueError("C-Gate command exceeded configured line limit")
             self._sequence += 1
-            deadline = time.monotonic() + self.timeout
+            deadline = time.monotonic() + effective_timeout
             lines: list[str] = []
             size = 0
             try:

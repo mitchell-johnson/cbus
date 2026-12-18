@@ -92,6 +92,15 @@ def database_address(address: str) -> str:
     return "/db/" + (address[1:] if address.startswith("//") else address)
 
 
+_PP_COMMAND_TIMEOUTS = {
+    ("PP", "LOAD"): 60.0,
+    ("PP", "SAVE"): 20.0,
+    ("PP", "SAVE_TO_SOURCE"): 20.0,
+    ("PP", "INFO"): 15.0,
+    ("PP", "GET_UNIT_SPEC"): 15.0,
+}
+
+
 def _rows(reply: Any) -> list[tuple[int, str]]:
     """Accept CGateReply lines and simple string-based transports for embedding."""
     lines = getattr(reply, "lines", None)
@@ -133,8 +142,15 @@ class Programmer:
     def __init__(self, client: CommandClient) -> None:
         self.client = client
 
+    def _command(self, command: str) -> Any:
+        head = tuple(token.upper() for token in command.split()[:2])
+        timeout = None if getattr(self.client, "cgate_timeout_explicit", False) else _PP_COMMAND_TIMEOUTS.get(head)
+        if timeout is not None and hasattr(self.client, "command_with_timeout"):
+            return self.client.command_with_timeout(command, timeout)
+        return self.client.command(command)
+
     def _run(self, command: str) -> Any:
-        reply = self.client.command(command)
+        reply = self._command(command)
         rows = _rows(reply)
         head = command.split()[:2]
         # Native PP LOAD can report range resets as continued 462 rows and
