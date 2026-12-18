@@ -635,6 +635,39 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
         self.assertIn("Could not read unit ID", json.dumps(failure))
 
 
+class ShutdownTests(ToolkitCommandFamilyTests):
+    """Toolkit's recovered Shutdown/ShutdownConfirm reply checks (#173)."""
+
+    def test_shutdown_accepts_recorded_600_and_never_auto_confirms(self):
+        with peer([[b"[1] 600 Critical operation. Type CONFIRM to continue.\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "shutdown")
+        self.assertEqual(sent, [b"[1] shutdown\r\n"])
+        self.assertEqual(result["operation"], "shutdown")
+        self.assertTrue(result["cgate_accepted"])
+        self.assertTrue(result["shutdown_pending"])
+        self.assertFalse(result["shutdown_confirmed"])
+        self.assertEqual(result["response"], "600 Critical operation. Type CONFIRM to continue.")
+
+    def test_confirm_accepts_recorded_206_and_classifies_unpaired_408(self):
+        with peer([[b"[1] 206 Shutdown confirmed.\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "confirm")
+        self.assertEqual(sent, [b"[1] confirm\r\n"])
+        self.assertEqual(result["operation"], "shutdown-confirm")
+        self.assertTrue(result["shutdown_confirmed"])
+        self.assertFalse(result["process_shutdown_verified"])
+        with peer([[b"[1] 408 No operation awaiting confirmation\r\n"]]) as ((host, port), sent):
+            failure = self.cli_failure(host, port, "confirm")
+        self.assertEqual(sent, [b"[1] confirm\r\n"])
+        self.assertEqual(failure["reply_classification"], "recorded")
+
+    def test_shutdown_and_confirm_unrecorded_replies_fail_closed(self):
+        for command, argument in (("shutdown", ()), ("confirm", ())):
+            with self.subTest(command=command), peer([[b"[1] 200 OK.\r\n"]]) as ((host, port), sent):
+                failure = self.cli_failure(host, port, command, *argument)
+            self.assertEqual(sent, [b"[1] " + command.encode() + b"\r\n"])
+            self.assertEqual(failure["reply_classification"], "unmodeled")
+
+
 class SessionIdTests(ToolkitCommandFamilyTests):
     """Toolkit's recovered SESSION_ID query/all/tag reply checks (#173)."""
 

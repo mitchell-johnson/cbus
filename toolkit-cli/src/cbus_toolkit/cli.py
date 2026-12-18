@@ -1665,6 +1665,8 @@ def build_parser():
     cgops.add_parser("apiver", help="Report the C-Gate protocol-version handshake Toolkit demands before use")
     p = cgops.add_parser("start-background-job", help="Start one named C-Gate background job with the recovered checks")
     p.add_argument("job", type=_cgate_token)
+    cgops.add_parser("shutdown", help="Request the recorded 600 shutdown confirmation; never auto-confirms")
+    cgops.add_parser("confirm", help="Confirm one pending shutdown/restart request; replies the recorded 206 row")
     p = cgops.add_parser("session-id", help="Read this session or all sessions, or set this session TAG")
     session_choice = p.add_mutually_exclusive_group()
     session_choice.add_argument("--all", action="store_true", help="List every active session row")
@@ -3029,7 +3031,7 @@ def _cgate(args):
                     if line.strip() and not line.lstrip().startswith(("#", "//"))]
         if not commands:
             raise ValueError("Command file is empty")
-    elif args.action not in ("project", "database", "unit", "physical-pp", "dali", "cgl", "network", "label", "conversion", "events", "trigger", "enable", "scene", "address", "serials", "edlt-labels", "edlt-label-audit", "edlt-widget-groups", "file-upload", "edlt-project-images", "apiver", "start-background-job", "session-id", "config", "port", "id", "send"):
+    elif args.action not in ("project", "database", "unit", "physical-pp", "dali", "cgl", "network", "label", "conversion", "events", "trigger", "enable", "scene", "address", "serials", "edlt-labels", "edlt-label-audit", "edlt-widget-groups", "file-upload", "edlt-project-images", "apiver", "start-background-job", "session-id", "shutdown", "confirm", "config", "port", "id", "send"):
         tokens = ["TERMINATERAMP" if args.action == "stop" else args.action.upper(), args.address]
         if args.action == "get":
             tokens.append(args.attribute)
@@ -3123,6 +3125,12 @@ def _cgate(args):
         if args.action == "start-background-job":
             from .native_commands import start_background_job
             return start_background_job(client, args.job), 0
+        if args.action == "shutdown":
+            from .native_commands import shutdown
+            return shutdown(client), 0
+        if args.action == "confirm":
+            from .native_commands import confirm_shutdown
+            return confirm_shutdown(client), 0
         if args.action == "session-id":
             from .native_commands import session_id
             return session_id(client, all_sessions=args.all, tag=args.tag), 0

@@ -142,6 +142,49 @@ def apiver(client):
     _unmodeled(operation, command, final)
 
 
+def shutdown(client):
+    """Request native `SHUTDOWN`; C-Gate replies the recorded 600 confirmation row."""
+    command = "shutdown"
+    operation = "shutdown"
+    try:
+        response = client.command(command)
+    except CGateError as error:
+        _refused(operation, command, error.response)
+    except RuntimeError as error:
+        _transport_refusal(operation, command, error)
+    if (response.status == 600 and isinstance(response.final, str)
+            and response.final.startswith("600 ")):
+        return {"operation": operation, "command": command, "sent": True,
+                "cgate_accepted": True, "rows": list(response.lines),
+                "response": response.final, "automatic_replay": False,
+                "device_effects_verified": False,
+                "shutdown_pending": True,
+                "shutdown_confirmed": False}
+    _unmodeled(operation, command, response.final)
+
+
+def confirm_shutdown(client):
+    """Confirm one pending native `SHUTDOWN` with the recorded 206 completion."""
+    command = "confirm"
+    operation = "shutdown-confirm"
+    try:
+        response = client.command(command)
+    except CGateError as error:
+        _refused(operation, command, error.response, codes=(408,),
+                 fragments=("No operation awaiting confirmation", "Syntax Error"))
+    except RuntimeError as error:
+        _transport_refusal(operation, command, error)
+    if (response.status == 206 and isinstance(response.final, str)
+            and response.final.startswith("206 ")):
+        return {"operation": operation, "command": command, "sent": True,
+                "cgate_accepted": True, "rows": list(response.lines),
+                "response": response.final, "automatic_replay": False,
+                "device_effects_verified": False,
+                "shutdown_confirmed": True,
+                "process_shutdown_verified": False}
+    _unmodeled(operation, command, response.final)
+
+
 def session_id(client, *, all_sessions=False, tag=None):
     """Toolkit `SESSION_ID [ALL|TAG <t>]` (issue #173).
 
