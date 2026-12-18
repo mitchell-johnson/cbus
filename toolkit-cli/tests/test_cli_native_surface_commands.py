@@ -231,6 +231,91 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
         self.assertEqual(sent, [b"[1] port cniscan COM2\r\n"])
         self.assertEqual(failure["reply_classification"], "unmodeled")
 
+    def test_port_cniscan_without_range_uses_native_optional_argument(self):
+        with peer([[b"[1] 130 no CNIs found\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "port", "cniscan")
+        self.assertEqual(sent, [b"[1] port cniscan\r\n"])
+        self.assertEqual(result["operation"], "port-cniscan")
+        self.assertTrue(result["cgate_accepted"])
+
+    def test_port_cniscan2_streams_rows_and_appends_fast(self):
+        with peer([[b"[1] 129-ip-address=192.0.2.10 status=available port=10001 type=CNI2\r\n",
+                    b"[1] 130 no CNIs found\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "port", "cniscan2",
+                              "192.0.2.1", "192.0.2.255", "--fast")
+        self.assertEqual(sent, [b"[1] port cniscan2 192.0.2.1 192.0.2.255 fast\r\n"])
+        self.assertEqual(result["operation"], "port-cniscan2")
+        self.assertTrue(result["cgate_accepted"])
+        self.assertTrue(any(row.startswith("129-") for row in result["rows"]))
+
+    def test_port_cniscan2_other_finish_fails_closed(self):
+        with peer([[b"[1] 200 ok\r\n"]]) as ((host, port), sent):
+            failure = self.cli_failure(host, port, "port", "cniscan2", "192.0.2.1")
+        self.assertEqual(sent, [b"[1] port cniscan2 192.0.2.1\r\n"])
+        self.assertEqual(failure["reply_classification"], "unmodeled")
+
+    def test_port_iflist_streams_127_rows_and_final_payload(self):
+        with peer([[b"[1] 127-address=10.0.0.2 interface=eth0\r\n",
+                    b"[1] 127 address=10.0.0.3 interface=eth1\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "port", "iflist")
+        self.assertEqual(sent, [b"[1] port iflist\r\n"])
+        self.assertEqual(result["operation"], "port-iflist")
+        self.assertEqual(result["rows"], [
+            "127-address=10.0.0.2 interface=eth0",
+            "127 address=10.0.0.3 interface=eth1",
+        ])
+        self.assertFalse(result["no_interfaces"])
+        self.assertTrue(result["cgate_accepted"])
+
+    def test_port_iflist_no_interfaces_is_recorded_completion(self):
+        with peer([[b"[1] 128 no interfaces found\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "port", "iflist")
+        self.assertEqual(sent, [b"[1] port iflist\r\n"])
+        self.assertEqual(result["rows"], [])
+        self.assertTrue(result["no_interfaces"])
+        self.assertTrue(result["cgate_accepted"])
+
+    def test_port_iflist_unmodeled_finish_fails_closed(self):
+        with peer([[b"[1] 200 ok\r\n"]]) as ((host, port), sent):
+            failure = self.cli_failure(host, port, "port", "iflist")
+        self.assertEqual(failure["reply_classification"], "unmodeled")
+
+    def test_port_refresh_classifies_native_not_applicable_reply(self):
+        reply = b"[1] 408 Operation failed: This command is not applicable.  The list of ports is automatically updated.\r\n"
+        with peer([[reply]]) as ((host, port), sent):
+            failure = self.cli_failure(host, port, "port", "refresh")
+        self.assertEqual(sent, [b"[1] port refresh\r\n"])
+        self.assertFalse(failure["cgate_accepted"])
+        self.assertEqual(failure["reply_classification"], "recorded")
+        self.assertIn("automatically updated", failure["response"])
+
+    def test_port_refresh_unmodeled_reply_fails_closed(self):
+        with peer([[b"[1] 200 ok\r\n"]]) as ((host, port), sent):
+            failure = self.cli_failure(host, port, "port", "refresh")
+        self.assertEqual(sent, [b"[1] port refresh\r\n"])
+        self.assertEqual(failure["reply_classification"], "unmodeled")
+
+    # -- send literal -----------------------------------------------------------
+
+    def test_send_cal_identify_completes_on_response_row(self):
+        with peer([[b"[1] 524-//TEST/254: Command send error\r\n",
+                    b"[1] 300 Response=\r\n"]]) as ((host, port), sent):
+            result = self.cli(host, port, "send", "254", "0021")
+        self.assertEqual(sent, [b"[1] send 254 0021\r\n"])
+        self.assertEqual(result["operation"], "send-cal-identify")
+        self.assertTrue(result["cgate_accepted"])
+        self.assertEqual(result["response"], "300 Response=")
+        self.assertTrue(any(row.startswith("524-") for row in result["rows"]))
+
+    def test_send_cal_identify_unmodeled_reply_fails_closed(self):
+        with peer([[b"[1] 200 ok\r\n"]]) as ((host, port), sent):
+            failure = self.cli_failure(host, port, "send", "254", "0021")
+        self.assertEqual(sent, [b"[1] send 254 0021\r\n"])
+        self.assertEqual(failure["reply_classification"], "unmodeled")
+
+    def test_send_cal_identify_requires_exact_two_tokens(self):
+        self.cli_argparse_failure("send", "254")
+
     # -- unit get-parameter -----------------------------------------------------
 
     def test_unit_get_parameter_reads_recovered_parameters(self):

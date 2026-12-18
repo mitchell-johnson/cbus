@@ -421,6 +421,14 @@ def test_real_cli_typed_cgate_commands_against_cmqttd(tmp_path):
                     assert value['rows']
                     assert all(row.startswith('125') for row in value['rows'])
 
+                value = cli('port', 'iflist')
+                assert value['cgate_accepted']
+                if value['no_interfaces']:
+                    assert value['rows'] == []
+                else:
+                    assert value['rows']
+                    assert all(row.startswith('127') for row in value['rows'])
+
                 listener = socket.socket()
                 listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 listener.bind(('127.0.0.1', 0))
@@ -454,6 +462,10 @@ def test_real_cli_typed_cgate_commands_against_cmqttd(tmp_path):
                 assert value['command'] == f'port probe socket 127.0.0.1:{partner_port}'
                 assert value['response'].startswith(
                     '230 Probe succeeded: C-Bus network detected (PCIserial=')
+
+                value = cli('send', '254', '0021')
+                assert value['cgate_accepted']
+                assert value['response'] == '300 Response='
 
                 value = cli('project', 'start', 'TEST')
                 assert value['status'] == 200

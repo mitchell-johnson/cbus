@@ -1653,9 +1653,18 @@ def build_parser():
     p = portops.add_parser("probe", help="Probe one server port; 230 ok succeeds")
     p.add_argument("name", help="Port name, or native port type when an address follows")
     p.add_argument("address", nargs="?", help="Native address for <type> <address> form")
-    p = portops.add_parser("cniscan", help="Scan one port for C-NI devices; row 130 finishes")
-    p.add_argument("name")
+    p = portops.add_parser("cniscan", help="Scan for C-NI devices; row 130 finishes")
+    p.add_argument("name", nargs="?", help="Optional IPv4 range or address to scan")
     p.add_argument("--fast", action="store_true", help="Append the recovered fast variant to the scan")
+    p = portops.add_parser("cniscan2", help="Scan for CNI2 devices; row 130 finishes")
+    p.add_argument("interface", nargs="?", help="Optional interface address (default wildcard)")
+    p.add_argument("destination", nargs="?", help="Optional IPv4 range or address to scan")
+    p.add_argument("--fast", action="store_true", help="Append the recovered fast variant to the scan")
+    portops.add_parser("iflist", help="List the server IP interfaces; row 127 finishes")
+    portops.add_parser("refresh", help="Send native PORT REFRESH (recorded native 408 reply)")
+    p = cgops.add_parser("send", help="Send one literal C-Gate CAL command to a network")
+    p.add_argument("network", help="Network number or project/network target")
+    p.add_argument("command", help="Literal CAL command bytes as one token")
     p = cgops.add_parser("id", help="Read one unit ID row with the recovered TcgcIdentify checks")
     p.add_argument("address")
     p.add_argument("attribute", choices=("type", "version"))
@@ -2977,7 +2986,7 @@ def _cgate(args):
                     if line.strip() and not line.lstrip().startswith(("#", "//"))]
         if not commands:
             raise ValueError("Command file is empty")
-    elif args.action not in ("project", "database", "unit", "physical-pp", "dali", "cgl", "network", "label", "conversion", "events", "trigger", "enable", "scene", "address", "serials", "edlt-labels", "edlt-label-audit", "edlt-widget-groups", "file-upload", "edlt-project-images", "apiver", "config", "port", "id"):
+    elif args.action not in ("project", "database", "unit", "physical-pp", "dali", "cgl", "network", "label", "conversion", "events", "trigger", "enable", "scene", "address", "serials", "edlt-labels", "edlt-label-audit", "edlt-widget-groups", "file-upload", "edlt-project-images", "apiver", "config", "port", "id", "send"):
         tokens = ["TERMINATERAMP" if args.action == "stop" else args.action.upper(), args.address]
         if args.action == "get":
             tokens.append(args.attribute)
@@ -3070,12 +3079,26 @@ def _cgate(args):
                 return config_obget(client, args.object, args.object_key), 0
             return config_obset(client, args.object, args.object_key, args.value), 0
         if args.action == "port":
-            from .native_commands import port_list, port_probe, port_cniscan
+            from .native_commands import (
+                port_cniscan, port_cniscan2, port_iflist, port_list,
+                port_probe, port_refresh,
+            )
             if args.remote_action == "list":
                 return port_list(client), 0
             if args.remote_action == "probe":
                 return port_probe(client, args.name, args.address), 0
-            return port_cniscan(client, args.name, fast=args.fast), 0
+            if args.remote_action == "cniscan":
+                return port_cniscan(client, args.name, fast=args.fast), 0
+            if args.remote_action == "cniscan2":
+                return port_cniscan2(
+                    client, args.interface, args.destination, fast=args.fast
+                ), 0
+            if args.remote_action == "iflist":
+                return port_iflist(client), 0
+            return port_refresh(client), 0
+        if args.action == "send":
+            from .native_commands import send_cal_identify
+            return send_cal_identify(client, args.network, args.command), 0
         if args.action == "id":
             from .native_commands import unit_id
             return unit_id(client, args.address, args.attribute), 0

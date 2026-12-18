@@ -281,9 +281,13 @@ def port_probe(client, name, address=None):
     _unmodeled(operation, command, response.final)
 
 
-def port_cniscan(client, name, fast=False):
-    """Toolkit `port cniscan <range> [fast]`; row `130 ` finishes (issue #161)."""
-    command = f"port cniscan {_token(name, 'port name')}" + (" fast" if fast else "")
+def port_cniscan(client, name=None, fast=False):
+    """Toolkit `port cniscan [range] [fast]`; row `130 ` finishes (issue #161)."""
+    command = "port cniscan"
+    if name is not None:
+        command += " " + _token(name, "port name")
+    if fast:
+        command += " fast"
     operation = "port-cniscan"
     try:
         response = client.command(command)
@@ -292,6 +296,90 @@ def port_cniscan(client, name, fast=False):
     except RuntimeError as error:
         _transport_refusal(operation, command, error)
     if response.status == 130:
+        return {"operation": operation, "command": command, "sent": True,
+                "cgate_accepted": True, "rows": list(response.lines),
+                "response": response.final, "automatic_replay": False,
+                "device_effects_verified": False}
+    _unmodeled(operation, command, response.final)
+
+
+def port_cniscan2(client, interface=None, destination=None, fast=False):
+    """Toolkit `port cniscan2 [interface] [ip-address] [fast]` (issue #165)."""
+    command = "port cniscan2"
+    for value, label in ((interface, "interface address"),
+                         (destination, "destination address")):
+        if value is not None:
+            command += " " + _token(value, label)
+    if fast:
+        command += " fast"
+    operation = "port-cniscan2"
+    try:
+        response = client.command(command)
+    except CGateError as error:
+        _refused(operation, command, error.response)
+    except RuntimeError as error:
+        _transport_refusal(operation, command, error)
+    if response.status == 130:
+        return {"operation": operation, "command": command, "sent": True,
+                "cgate_accepted": True, "rows": list(response.lines),
+                "response": response.final, "automatic_replay": False,
+                "device_effects_verified": False}
+    _unmodeled(operation, command, response.final)
+
+
+def port_iflist(client):
+    """Toolkit `port iflist` — 127 rows, 128 when empty (issue #165)."""
+    command = "port iflist"
+    operation = "port-iflist"
+    try:
+        response = client.command(command)
+    except CGateError as error:
+        _refused(operation, command, error.response)
+    except RuntimeError as error:
+        _transport_refusal(operation, command, error)
+    if response.status not in (127, 128):
+        _unmodeled(operation, command, response.final)
+    rows = [row for row in response.lines if row.startswith("127-")]
+    empty = response.status == 128 or "no interfaces found" in response.final
+    if empty and rows:
+        _unmodeled(operation, command, response.final)
+    if (response.status == 127 and not empty
+            and response.final.startswith("127 ")
+            and response.final[4:].strip()
+            and response.final not in rows):
+        rows.append(response.final)
+    return {"operation": operation, "command": command, "sent": True,
+            "cgate_accepted": True, "rows": rows,
+            "no_interfaces": empty, "response": response.final,
+            "automatic_replay": False, "device_effects_verified": False}
+
+
+def port_refresh(client):
+    """Send native `port refresh`; C-Gate answers with the recorded 408 (issue #165)."""
+    command = "port refresh"
+    operation = "port-refresh"
+    try:
+        response = client.command(command)
+    except CGateError as error:
+        _refused(operation, command, error.response,
+                 fragments=("This command is not applicable.",
+                            "The list of ports is automatically updated."))
+    except RuntimeError as error:
+        _transport_refusal(operation, command, error)
+    _unmodeled(operation, command, response.final)
+
+
+def send_cal_identify(client, network, command_text):
+    """Toolkit `SEND <net> <command>` (SendCALIdentify, issue #165)."""
+    command = f"send {_token(network, 'network')} {_token(command_text, 'command')}"
+    operation = "send-cal-identify"
+    try:
+        response = client.command(command)
+    except CGateError as error:
+        _refused(operation, command, error.response)
+    except RuntimeError as error:
+        _transport_refusal(operation, command, error)
+    if response.status == 300 and "Response=" in response.final:
         return {"operation": operation, "command": command, "sent": True,
                 "cgate_accepted": True, "rows": list(response.lines),
                 "response": response.final, "automatic_replay": False,
