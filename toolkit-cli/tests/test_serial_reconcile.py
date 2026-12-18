@@ -44,12 +44,21 @@ def write_project(directory, text=PROJECT, name="site.xml", cbz=False):
     return path
 
 
+LOCAL='100966.1187'
+# The shared fast fixture window is only 200 ms. Give these real-socket
+# plan/apply runs a wider latency margin because they cross a separately
+# scheduled fixture thread late in the long native gate, while keeping the
+# quiet wait short and staying far below production native windows.
+LIVE_SETTINGS=dict(overall_timeout=15.,observation_timeout=5.,confirmation_timeout=1.,
+                   mmi_response_timeout=1.,options_response_timeout=1.,address_response_timeout=1.)
+
+
 def run_move(directory, *, fault=None):
     """Drive the existing simulator fixture through serial-address plan/apply."""
     sim = fixture(state_path=Path(directory) / "fixture.json", faults={A: fault} if fault else {})
     journal = Path(directory) / "journal.json"
     with sim.running() as endpoint:
-        subject = manager(endpoint)
+        subject = manager(endpoint, **LIVE_SETTINGS)
         result = subject.apply(subject.plan(A, 6), recovery_path=journal)
     return journal, result, sim
 
