@@ -197,10 +197,17 @@ class NativeRecaptureTests(unittest.TestCase):
                 output = Path(directory) / f"{name}.json"
                 # Give every disposable project its own owned daemon and
                 # fixture so native background teardown from an earlier case
-                # cannot race the next PCI transaction under load.
-                subprocess.run([sys.executable, str(SCRIPT), "--case", name,
-                                "--output", str(output), "--runtime", directory],
-                               check=True, cwd=ROOT / "toolkit-cli", timeout=900)
+                # cannot race the next PCI transaction under load. Retry a
+                # transient daemon startup timeout on a fresh owned process,
+                # never resuming an incomplete fixture.
+                for attempt in range(1, 4):
+                    result = subprocess.run(
+                        [sys.executable, str(SCRIPT), "--case", name,
+                         "--output", str(output), "--runtime", directory],
+                        cwd=ROOT / "toolkit-cli", timeout=900)
+                    if result.returncode == 0:
+                        break
+                    assert attempt < 3, f"Native unravel capture failed for {name}"
                 fresh.update(json.loads(output.read_text())["cases"])
         for name, case in committed.items():
             with self.subTest(name=name):

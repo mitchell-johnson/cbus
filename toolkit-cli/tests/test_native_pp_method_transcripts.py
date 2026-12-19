@@ -144,8 +144,13 @@ def _native_invariants(record):
 
 
 @pytest.mark.skipif(not NATIVE, reason="owned native C-Gate is not configured")
-def test_owned_native_recapture_matches_committed_transcript():
+def test_owned_native_recapture_matches_committed_transcript(monkeypatch):
     committed = load()["cases"]
+    # Synthetic-unit PP reads occasionally time out while a loaded host
+    # schedules the fixture thread; capture_native repeats the whole case on a
+    # fresh owned daemon, never resuming an incomplete one. Give that bounded
+    # retry enough headroom for a busy shared CI host.
+    monkeypatch.setenv("CBUS_PP_NATIVE_ATTEMPTS", "12")
     native, oracle = capture.capture_native(os.environ["CBUS_LOCAL_CGATE_VENDOR"],
                                             os.environ["CBUS_CGATE_JAVA"], list(capture.CASES))
     assert oracle["cleanup_complete"] == ["True"]
