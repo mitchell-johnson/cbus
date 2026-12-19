@@ -418,6 +418,7 @@ fn goc_programming(param: &unitspec::SpecParam) -> Option<GocProgramming> {
     }
 }
 
+mod legacy;
 #[cfg(test)]
 mod tests;
 
@@ -802,7 +803,7 @@ pub struct ClientState {
     /// A macro may not invoke another macro on the same command session.
     macro_active: bool,
     /// Critical operations require a second command on the same session.
-    shutdown_pending: bool,
+    pending_exit: Option<crate::ExitRequest>,
 }
 
 type PendingLightingRamps = HashMap<(u8, u8), (u64, oneshot::Sender<()>)>;
@@ -982,6 +983,10 @@ pub struct Service {
     /// of disrupting the daemon's shared PCI connection.
     port_endpoint: OnceLock<Endpoint>,
     shutdown: broadcast::Sender<()>,
+    ci_errors: Mutex<std::collections::VecDeque<u16>>,
+    ci_samples: Mutex<HashMap<(u8, u8), Vec<u8>>>,
+    ci_group_values: Mutex<HashMap<(u8, u8, u8), i32>>,
+    restart: broadcast::Sender<()>,
     spam_sessions: Arc<Mutex<SpamSessions>>,
     audit_log: Mutex<VecDeque<AuditRecord>>,
 }
@@ -2348,6 +2353,10 @@ impl Service {
             auth_token_hash: OnceLock::new(),
             port_endpoint: OnceLock::new(),
             shutdown,
+            ci_errors: Mutex::default(),
+            ci_samples: Mutex::default(),
+            ci_group_values: Mutex::new(HashMap::new()),
+            restart: broadcast::channel(8).0,
             spam_sessions: Arc::new(Mutex::new(SpamSessions::default())),
             audit_log: Mutex::new(VecDeque::new()),
         }))
@@ -2430,6 +2439,11 @@ impl Service {
     /// serial port in use and `PORT PROBE` cannot steal the active transport.
     pub fn set_port_endpoint(&self, endpoint: Endpoint) -> Result<(), Endpoint> {
         self.port_endpoint.set(endpoint)
+    }
+
+    /// Subscribe to a confirmed restart request, distinct from normal shutdown.
+    pub fn subscribe_restart(&self) -> broadcast::Receiver<()> {
+        self.restart.subscribe()
     }
 
     /// Subscribe to a confirmed command-layer shutdown request.
@@ -2539,6 +2553,15 @@ impl Service {
             CBusEvent::ConnectionLost => {
                 self.observed_labels.lock().await.observations.clear();
                 self.measurement_state.lock().await.clear();
+                self.ci_group_values.lock().await.clear();
+                self.ci_samples.lock().await.clear();
+                let mut errors = self.ci_errors.lock().await;
+                for code in [841, 820] {
+                    if !errors.contains(&code) {
+                        errors.push_back(code)
+                    }
+                }
+                drop(errors);
                 self.dali_state.lock().await.invalidate_physical();
             }
             _ => {}
@@ -2808,28 +2831,18 @@ impl Service {
                     "#s# ereport message {address} {values} #sourceunit={source} OID="
                 ));
             }
-            // An attributed Lighting SAL is reported in the native load-change
-            // form below; only the level cache is updated here. A zero source
-            // byte decodes as `None` and remains unattributed: it neither
-            // populates the cache nor emits a row (native prints 0).
-            CBusEvent::LightingOn {
-                source: Some(source),
-                app,
-                group,
-            } => {
+            // The PCI decoder represents a zero source byte as None. Java
+            // still applies these SALs and reports sourceunit=0 on both channels.
+            CBusEvent::LightingOn { source, app, group } => {
                 net.levels.insert((*app, *group), 255);
-                lighting_change = Some((*app, *group, 255, 0, *source));
+                lighting_change = Some((*app, *group, 255, 0, source.unwrap_or(0)));
             }
-            CBusEvent::LightingOff {
-                source: Some(source),
-                app,
-                group,
-            } => {
+            CBusEvent::LightingOff { source, app, group } => {
                 net.levels.insert((*app, *group), 0);
-                lighting_change = Some((*app, *group, 0, 0, *source));
+                lighting_change = Some((*app, *group, 0, 0, source.unwrap_or(0)));
             }
             CBusEvent::LightingRamp {
-                source: Some(source),
+                source,
                 app,
                 group,
                 duration,
@@ -2840,7 +2853,7 @@ impl Service {
                 } else {
                     net.levels.remove(&(*app, *group));
                 }
-                lighting_change = Some((*app, *group, *level, *duration, *source));
+                lighting_change = Some((*app, *group, *level, *duration, source.unwrap_or(0)));
             }
             CBusEvent::LevelReport {
                 app,
@@ -3274,6 +3287,7 @@ impl Service {
 
     /// Execute a tagged command. Hardware work releases the database mutex.
     pub async fn handle(self: &Arc<Self>, client: &mut ClientState, line: &str) -> Response {
+        let previous = client.pending_exit.take();
         if !client.project_default_applied {
             // A caller may pass a client that already selected a project.
             // Only fresh sessions without a selection inherit the startup
@@ -3288,7 +3302,11 @@ impl Service {
             Err(e) => return err("", 400, &format!("400 {e}")),
         };
         let words: Vec<&str> = cmd.body.split_whitespace().collect();
-        let upper: Vec<String> = words.iter().map(|s| s.to_ascii_uppercase()).collect();
+        let mut upper: Vec<String> = words.iter().map(|s| s.to_ascii_uppercase()).collect();
+        // Java registers ? as the same handler. Normalize before the access checks.
+        if upper.first().is_some_and(|root| root == "?") {
+            upper[0] = "HELP".to_owned();
+        }
         let tag = &cmd.tag;
         let verb = upper.first().map(String::as_str).unwrap_or("");
         let sub = upper.get(1).map(String::as_str).unwrap_or("");
@@ -3365,11 +3383,40 @@ impl Service {
         if let Some(response) = self.object_access(client, tag, &words, verb).await {
             return response;
         }
+        // Keep ACCESS help behind its additional management-level check.
+        if verb == "HELP" && sub != "ACCESS" {
+            if let Some(response) = crate::manual::topic_help(tag, &upper[1..]) {
+                return response;
+            }
+        }
         if let Some(response) = family_help {
             return response;
         }
         if verb == "START_BACKGROUND_JOB" {
             return self.start_background_job(tag, &words);
+        }
+        if let Some(floor) = legacy::minimum(verb) {
+            if self.ensure_access_level(client).await < floor {
+                return err(tag, 420, "420 Access denied.");
+            }
+            return self.legacy_command(client, tag, verb, &words).await;
+        }
+        if matches!(verb, "RECALL" | "GETSTATUS") {
+            let minimum = if verb == "RECALL" {
+                CgateAccessLevel::Program
+            } else {
+                CgateAccessLevel::Debug
+            };
+            if self.ensure_access_level(client).await < minimum {
+                return err(tag, 420, "420 Access denied.");
+            }
+            return self.unit_byte_command(tag, &words, verb).await;
+        }
+        if verb == "DBGETMETA" {
+            if self.ensure_access_level(client).await < CgateAccessLevel::Monitor {
+                return err(tag, 420, "420 Access denied.");
+            }
+            return self.model.lock().await.dbgetmeta(tag, &words);
         }
         if verb == "ID" {
             return self.identify_unit(tag, &words).await;
@@ -3380,8 +3427,30 @@ impl Service {
         if verb == "SESSION_ID" {
             return self.session_id(client, tag, &words, &upper).await;
         }
-        if verb == "SHUTDOWN" || verb == "CONFIRM" {
-            return self.shutdown_command(client, tag, &words, verb);
+        if matches!(verb, "SHUTDOWN" | "RESTART" | "CONFIRM") {
+            if (verb != "CONFIRM" || previous.is_some())
+                && self.ensure_access_level(client).await < CgateAccessLevel::Admin
+            {
+                return err(tag, 420, "420 Access denied.");
+            }
+            client.pending_exit = previous;
+            let response = crate::exit_command(tag, verb, words.len(), &mut client.pending_exit);
+            match response.status {
+                205 => {
+                    let _ = self.restart.send(());
+                }
+                206 => {
+                    let _ = self.shutdown.send(());
+                }
+                _ => {}
+            }
+            return response;
+        }
+        if matches!(verb, "JPYTHON" | "=" | "WEB") {
+            if verb != "WEB" && self.ensure_access_level(client).await < CgateAccessLevel::Debug {
+                return err(tag, 420, "420 Access denied.");
+            }
+            return crate::unavailable_extension(tag, verb);
         }
         if let Some(response) = net_lifecycle::help(tag, &words, &upper) {
             return response;
@@ -3927,6 +3996,21 @@ impl Service {
             capabilities["macro_storage"] =
                 serde_json::Value::String("controlled-file-namespace".to_string());
             capabilities["shutdown_confirm"] = serde_json::Value::Bool(true);
+            capabilities["restart_confirm_exit_code"] = serde_json::json!(126);
+            capabilities["java_unimplemented_roots"] = serde_json::json!(JAVA_UNIMPLEMENTED_ROOTS);
+            capabilities["java_partial_roots"] = serde_json::json!([
+                "CI",
+                "DEBUG",
+                "STORE",
+                "SAVE_TO_NVM",
+                "TEST_RESPONSE",
+                "DBGETMETA",
+                "ID"
+            ]);
+            capabilities["allow_recall_write"] =
+                serde_json::json!(Self::recall_write_enabled(&*self.model.lock().await));
+            capabilities["unit_byte_reads"] = serde_json::json!({"RECALL":8,"GETSTATUS":16});
+            capabilities["apiver_profile"] = serde_json::json!("3.4.0.2001-default");
             capabilities["log_extract"] = serde_json::Value::Bool(true);
             capabilities["convertunit_database"] = serde_json::Value::Bool(true);
             capabilities["test_spam_commands"] =
@@ -5287,6 +5371,7 @@ impl Service {
         line: &str,
         document: &str,
     ) -> Response {
+        client.pending_exit = None;
         let cmd = match parse_command(line) {
             Ok(command) => command,
             Err(error) => return err("", 400, &format!("400 {error}")),
@@ -5559,6 +5644,9 @@ impl Service {
 
         let help_topic = upper.first().is_some_and(|word| word == "HELP");
         if help_topic {
+            if let Some(response) = crate::manual::topic_help(tag, &upper[1..]) {
+                return response;
+            }
             if words.len() == 2 {
                 return command_help(tag, ACCESS_HELP);
             }
@@ -5984,40 +6072,6 @@ impl Service {
             }
         }
         response
-    }
-
-    fn shutdown_command(
-        &self,
-        client: &mut ClientState,
-        tag: &str,
-        words: &[&str],
-        verb: &str,
-    ) -> Response {
-        if words.len() != 1 {
-            return err(tag, 400, &format!("400 {verb} takes no arguments"));
-        }
-        if verb == "SHUTDOWN" {
-            client.shutdown_pending = true;
-            return Response {
-                tag: tag.to_string(),
-                lines: Vec::new(),
-                final_text: "600 Critical operation. Type CONFIRM to continue.".to_string(),
-                status: 600,
-            };
-        }
-        if !client.shutdown_pending {
-            // Native oI dispatch answers a CONFIRM with no pending SHUTDOWN
-            // as an unknown command at every ACCESS level.
-            return err(tag, 400, "400 Syntax Error.");
-        }
-        client.shutdown_pending = false;
-        let _ = self.shutdown.send(());
-        Response {
-            tag: tag.to_string(),
-            lines: Vec::new(),
-            final_text: "206 Shutdown confirmed.".to_string(),
-            status: 206,
-        }
     }
 
     async fn run_macro(
@@ -15005,6 +15059,106 @@ impl Service {
         }
     }
 
+    /// nH and nA use different opcodes and limits but share the response layout.
+    fn recall_write_enabled(model: &Server) -> bool {
+        config_parameter("allow-recall-write")
+            .is_some_and(|p| config_global_value(model, p).eq_ignore_ascii_case("yes"))
+    }
+
+    async fn unit_byte_command(&self, tag: &str, words: &[&str], verb: &str) -> Response {
+        let [_, address, start, rest @ ..] = words else {
+            return err(tag, 400, "400 Syntax Error.");
+        };
+        let offset = match start.strip_prefix('$') {
+            Some(hex) => i32::from_str_radix(hex, 16),
+            None => start.parse(),
+        };
+        let (Ok(offset), Ok(count)) = (offset, rest.first().unwrap_or(&"1").parse::<i32>()) else {
+            return err(tag, 400, "400 Syntax Error.");
+        };
+        let limit = if verb == "GETSTATUS" { 16 } else { 8 };
+        if !(1..=limit).contains(&count) || !(0..=256 - count).contains(&offset) {
+            return err(tag, 405, "405 Parameter out of range.");
+        }
+        let data = match self
+            .read_bytes(tag, address, verb, offset as u8, count as u8)
+            .await
+        {
+            Ok(data) => data,
+            Err(response) => return response,
+        };
+        let values = data
+            .iter()
+            .map(|byte| format!("${byte:x}({byte})"))
+            .collect::<Vec<_>>()
+            .join(",");
+        let (project, net, unit) = Server::split_unit(address).unwrap();
+        err(
+            tag,
+            300,
+            &format!(
+                "300 //{project}/{net}/p/{unit}: {}={values}",
+                verb.to_ascii_lowercase()
+            ),
+        )
+    }
+
+    async fn read_bytes(
+        &self,
+        tag: &str,
+        address: &str,
+        verb: &str,
+        offset: u8,
+        count: u8,
+    ) -> Result<Vec<u8>, Response> {
+        let Some((project, net, unit)) = Server::split_unit(address) else {
+            return Err(err(tag, 401, "401 Bad object or device ID."));
+        };
+        let target = format!("//{project}/{net}/p/{unit}");
+        {
+            let model = self.model.lock().await;
+            if project != self.project
+                || !target.eq_ignore_ascii_case(address)
+                || !model.unit_anywhere(&target)
+            {
+                return Err(err(tag, 401, "401 Bad object or device ID."));
+            }
+            if !matches!(
+                model.projects[&project].networks[&net].state,
+                NetworkState::Open | NetworkState::Ok
+            ) {
+                return Err(err(tag, 521, "521 Unit unavailable."));
+            }
+        }
+        let Ok(route) = self.route_to_network(net).await else {
+            return Err(err(tag, 401, "401 Bad object or device ID."));
+        };
+        let (generation, pci) = self.current_pci_epoch().await;
+        let data = if verb == "GETSTATUS" {
+            pci.unit_status_bytes(&route, unit, offset, count).await
+        } else if route.is_empty() {
+            pci.recall_parameter(unit, offset, count as usize).await
+        } else {
+            pci.recall_parameter_routed(&route, unit, offset, count as usize)
+                .await
+        };
+        let failure = || {
+            err(
+                tag,
+                522,
+                if verb == "GETSTATUS" {
+                    "522 Unit error: Could not get status bytes"
+                } else {
+                    "522 Unit error: Could not recall bytes"
+                },
+            )
+        };
+        let Some(_guard) = self.pci_commit_guard(generation, &pci).await else {
+            return Err(failure());
+        };
+        data.map_err(|_| failure())
+    }
+
     async fn identify_unit(&self, tag: &str, words: &[&str]) -> Response {
         let Some(address) = words.get(1).copied() else {
             return err(tag, 400, "400 Syntax Error.");
@@ -15023,9 +15177,7 @@ impl Service {
         if project != self.project {
             return not_found();
         }
-        let field = words
-            .get(2)
-            .map_or_else(|| "all".to_string(), |value| value.to_ascii_lowercase());
+        let field = crate::identify_field(words);
         let (exists, online) = {
             let model = self.model.lock().await;
             let Some(record) = model
@@ -15043,32 +15195,41 @@ impl Service {
         if !exists {
             return not_found();
         }
-        if network != self.network || !online || !matches!(field.as_str(), "type" | "version") {
+        if field == "summary" {
+            return crate::identify_response(tag, network, unit, &field, "[not available]");
+        }
+        if !online {
             return unavailable();
         }
-        let attribute = if field == "type" { 1 } else { 2 };
+        let attribute = match field.as_str() {
+            "manufacturer" => 0,
+            "type" => 1,
+            "version" => 2,
+            _ => return unavailable(),
+        };
+        let Ok(route) = self.route_to_network(network).await else {
+            return unavailable();
+        };
         let (generation, pci) = self.current_pci_epoch().await;
-        let reply = pci.identify_first(unit, attribute).await;
+        let reply = if route.is_empty() {
+            pci.identify_first(unit, attribute).await
+        } else {
+            pci.identify_first_routed_once(&route, unit, attribute)
+                .await
+        };
         let Some(_guard) = self.pci_commit_guard(generation, &pci).await else {
             return unavailable();
         };
         let Ok(Some(data)) = reply else {
             return unavailable();
         };
-        let label = if field == "type" {
-            "unit type"
-        } else {
-            "firmware version"
-        };
-        let Ok(value) = identity_text(&data, label) else {
+        let Ok(value) = identity_text(&data, &field) else {
             return unavailable();
         };
-        Response {
-            tag: tag.to_string(),
-            lines: Vec::new(),
-            final_text: format!("300 p/{network}/{unit} {field}={value}"),
-            status: 300,
+        if value.chars().any(char::is_control) {
+            return unavailable();
         }
+        crate::identify_response(tag, network, unit, &field, &value)
     }
 
     async fn send_literal(&self, client: &ClientState, tag: &str, words: &[&str]) -> Response {
@@ -16313,12 +16474,27 @@ impl Service {
             return false;
         }
         let root = root.to_ascii_uppercase();
+        if legacy::minimum(&root).is_some()
+            || matches!(root.as_str(), "RECALL" | "GETSTATUS" | "DBGETMETA")
+        {
+            return true;
+        }
         // `AccessControlCommand` registers its native root as the unseparated
         // `ACCESSCONTROL`; the decompiled group table spells it
         // `ACCESS_CONTROL`, so both spellings reach dispatch.
         matches!(
             root.as_str(),
-            "CMQTT" | "UNIT" | "EVENTS" | "EXIT" | "MOCK" | "ACCESSCONTROL"
+            "CMQTT"
+                | "UNIT"
+                | "EVENTS"
+                | "EXIT"
+                | "MOCK"
+                | "ACCESSCONTROL"
+                | "?"
+                | "JPYTHON"
+                | "="
+                | "WEB"
+                | "RESTART"
         ) || crate::manual::DOCUMENTED_COMMANDS.iter().any(|path| {
             path.split_whitespace()
                 .next()
@@ -16526,6 +16702,7 @@ impl Service {
                         let tagged = line.starts_with('[');
                         if let Some((head, delimiter)) = split_heredoc(&line) {
                             let command = if tagged { head } else { format!("[untagged] {head}") };
+                            client.pending_exit = None;
                             let (mut response, close_after_reply) = match bounded_document(&mut reader, &delimiter).await? {
                                 DocumentRead::Complete(document) => {
                                     {
@@ -16579,6 +16756,7 @@ impl Service {
                         });
                         let mut response = if let Some(c) = parsed.as_ref().filter(|c| c.body.split_whitespace().next().is_some_and(|w| w.eq_ignore_ascii_case("EVENT") || w.eq_ignore_ascii_case("EVENTS"))) {
                             let words: Vec<_> = c.body.split_whitespace().collect();
+                            client.pending_exit = None;
                             if client.recovery_only {
                                 // EVENT is handled here for connection-local mode state,
                                 // before `handle` applies the restricted-session gate.
@@ -16905,6 +17083,10 @@ fn is_cgate_comment(line: &str) -> bool {
     let body = line.trim_start();
     body.starts_with('#') || body.starts_with("//")
 }
+
+// Literal registrations outside the maintained routing matrix. Keep them
+// visible until real implementations replace these gaps (see discovery test).
+const JAVA_UNIMPLEMENTED_ROOTS: &[&str] = &[];
 
 /// Native `Command.sendCommandEvent` logs event 761 and the 766 response
 /// rows only when the top-level command's handler floor is Debug or lower
@@ -18139,10 +18321,13 @@ fn peer_access_level(
 }
 
 fn requires_programming_auth(verb: &str, sub: &str, words: &[String]) -> bool {
+    if legacy::minimum(verb).is_some() {
+        return true;
+    }
     match verb {
         "ACCESSCONTROL" | "ACCESS_CONTROL" => matches!(sub, "CLOSE" | "LOCK"),
-        "ID" | "SEND" | "START_BACKGROUND_JOB" => true,
-        "SHUTDOWN" | "CONFIRM" | "RUN" | "STOP" | "TEST_SPAM" => true,
+        "RECALL" | "GETSTATUS" | "ID" | "SEND" | "START_BACKGROUND_JOB" => true,
+        "SHUTDOWN" | "RESTART" | "CONFIRM" | "RUN" | "STOP" | "TEST_SPAM" => true,
         "LOG" => sub == "EXTRACT",
         "CONVERTUNIT" => sub == "CONVERT",
         "BROADCAST_EVENT" => true,

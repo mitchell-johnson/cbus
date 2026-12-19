@@ -1914,6 +1914,26 @@ async fn bridged_sync_populates_identity_rejects_cross_route_and_clears_on_recon
         assert_eq!(unit.serial, "101136.1558");
         assert!(model.projects["TOPO"].networks[&254].physical.is_empty());
     }
+    let id = tokio::spawn({
+        let service = service.clone();
+        async move {
+            service
+                .handle(&mut ClientState::default(), "[i] ID //TOPO/253/p/4 man")
+                .await
+        }
+    });
+    let request = line(&mut remote_read).await;
+    assert!(request.starts_with(b"\\46FD09042100"), "{request:?}");
+    remote_write
+        .write_all(&[request[request.len() - 2], b'.'])
+        .await
+        .unwrap();
+    routed_pci_reply(&mut remote_write, &[252], 4, b"\x89\x00NEIGHBOR").await;
+    routed_pci_reply(&mut remote_write, &[253], 4, b"\x89\x00CLIPSAL ").await;
+    assert_eq!(
+        id.await.unwrap().final_text,
+        "300 p/253/4 manufacturer=CLIPSAL"
+    );
     assert_eq!(events.recv().await.unwrap(), "#e# net 253 sync ok");
 
     {
@@ -3597,7 +3617,7 @@ async fn lighting_fanout_matches_every_native_captured_row() {
         while let Ok(line) = events.try_recv() {
             emitted.push(untimed_event(&line));
         }
-        if case["cmqttd"] != "same" {
+        if case["cmqttd"] != "same" && label != "on_source_0" {
             assert!(emitted.is_empty(), "{label}: {emitted:?}");
             continue;
         }
@@ -3617,7 +3637,7 @@ async fn lighting_fanout_matches_every_native_captured_row() {
         assert_eq!(group_order(&emitted), group_order(&native), "{label}");
         compared += native.len();
     }
-    assert_eq!(compared, 32);
+    assert_eq!(compared, 34);
     std::fs::remove_file(path).unwrap();
 }
 
@@ -3735,7 +3755,7 @@ async fn specialist_event_rows_carry_native_reporting_levels() {
 }
 
 #[tokio::test]
-async fn unattributed_lighting_and_level_reports_keep_their_existing_rows() {
+async fn zero_source_lighting_updates_cache_and_level_reports_remain_unattributed() {
     let path = state_path();
     let (pci, _remote) = pci();
     let service = Service::new(&fixture(), None, path.clone(), pci, None).unwrap();
@@ -3747,11 +3767,16 @@ async fn unattributed_lighting_and_level_reports_keep_their_existing_rows() {
             group: 1,
         })
         .await;
-    assert!(events.try_recv().is_err());
-    assert!(
-        !service.model.lock().await.projects["HARNESS"].networks[&254]
+    assert!(events
+        .try_recv()
+        .unwrap()
+        .contains("new level=255 sourceunit=0 ramptime=0"));
+    assert!(events.try_recv().unwrap().contains("#sourceunit=0 OID="));
+    assert_eq!(
+        service.model.lock().await.projects["HARNESS"].networks[&254]
             .levels
-            .contains_key(&(56, 1))
+            .get(&(56, 1)),
+        Some(&255)
     );
     // A status report carries no source unit. It keeps the untimed cmqttd
     // level row rather than inventing an attribution.
@@ -8045,6 +8070,11 @@ async fn capabilities_report_observation_without_device_readback() {
     let document: serde_json::Value = serde_json::from_str(&response.lines[0]).unwrap();
     assert_eq!(document["full_cgate_compatibility"], false);
     assert_eq!(document["full_cgate_command_path_coverage"], true);
+    assert_eq!(
+        document["java_unimplemented_roots"],
+        serde_json::json!(JAVA_UNIMPLEMENTED_ROOTS)
+    );
+    assert_eq!(document["restart_confirm_exit_code"], 126);
     assert_eq!(document["cgate_inventory_paths"], 434);
     assert_eq!(document["cgate_non_obsolete_paths"], 432);
     assert_eq!(document["cgate_physical_paths"], 232);
@@ -15138,7 +15168,22 @@ async fn native_handler_floors_isolate_sessions_and_survive_reconnect() {
         "HELP *",
     )
     .await;
-    assert_eq!(help, ["[monitor-help] 404 Help topic not found"]);
+    assert_eq!(
+        command_lines(
+            &mut connect_reader,
+            &mut connect_writer,
+            "nohelp",
+            "? APIVER"
+        )
+        .await,
+        ["[nohelp] 420 Access denied."]
+    );
+    assert_eq!(help.len(), 211);
+    assert_eq!(
+        help[0],
+        "[monitor-help] 101-Help: The valid C-Gate commands follow."
+    );
+    assert!(help.last().unwrap().starts_with("[monitor-help] 101 Help:"));
 
     // Denied commands still publish native command/response traces, but must
     // neither mutate global configuration nor fan an application event.
@@ -19515,7 +19560,11 @@ async fn config_catalog_scopes_snapshots_and_restart_are_durable_without_pci_io(
     );
     assert_eq!(
         document["config_live_effects"],
-        serde_json::json!(["accept-connections-from", "access-control-file"])
+        serde_json::json!([
+            "accept-connections-from",
+            "access-control-file",
+            "allow-recall-write"
+        ])
     );
     let dispositions = document["config_dispositions"].as_object().unwrap();
     assert_eq!(dispositions.len(), 148);
@@ -19532,7 +19581,7 @@ async fn config_catalog_scopes_snapshots_and_restart_are_durable_without_pci_io(
         148
     );
     assert_eq!(counts["restart"], 21);
-    assert_eq!(counts["live"], 2);
+    assert_eq!(counts["live"], 3);
     assert_eq!(document["config_native_obget_missing_reply_repaired"], true);
 
     let mut byte = [0u8; 1];
@@ -23601,6 +23650,67 @@ async fn toolkit_recovered_identify_reads_physical_identity() {
     let reply = identify.await.unwrap();
     assert_eq!(reply.status, 300, "{reply:?}");
     assert_eq!(reply.final_text, "300 p/254/5 type=KEYGL5");
+    assert_eq!(
+        service
+            .handle(&mut client, "[s] ID //HARNESS/254/p/5 summary")
+            .await
+            .final_text,
+        "300 p/254/5 summary=[not available]"
+    );
+    for alias in ["man", "MANUFACTURER", "0"] {
+        let id = tokio::spawn({
+            let service = service.clone();
+            async move {
+                service
+                    .handle(
+                        &mut ClientState::default(),
+                        &format!("[m] ID //HARNESS/254/p/5 {alias}"),
+                    )
+                    .await
+            }
+        });
+        let request = database_pci_line(&mut remote_read).await;
+        assert!(request.starts_with(b"\\4605002100"), "{request:?}");
+        remote_write
+            .write_all(&[request[request.len() - 2], b'.'])
+            .await
+            .unwrap();
+        database_pci_reply(&mut remote_write, 5, b"\x89\x00CLIPSAL ").await;
+        assert_eq!(
+            id.await.unwrap().final_text,
+            "300 p/254/5 manufacturer=CLIPSAL"
+        );
+    }
+    for (verb, opcode) in [("RECALL", "1A"), ("GETSTATUS", "2A")] {
+        let read = tokio::spawn({
+            let service = service.clone();
+            async move {
+                service
+                    .handle(
+                        &mut ClientState::default(),
+                        &format!("[r] {verb} //HARNESS/254/p/5 $20 2"),
+                    )
+                    .await
+            }
+        });
+        let request =
+            tokio::time::timeout(Duration::from_secs(3), database_pci_line(&mut remote_read))
+                .await
+                .unwrap();
+        assert!(
+            request.starts_with(format!("\\460500{opcode}2002").as_bytes()),
+            "{request:?}"
+        );
+        database_pci_reply(&mut remote_write, 6, &[0x83, 0x20, 0, 1]).await;
+        database_pci_reply(&mut remote_write, 5, &[0x83, 0x20, 0x0a, 0xfe]).await;
+        assert_eq!(
+            read.await.unwrap().final_text,
+            format!(
+                "300 //HARNESS/254/p/5: {}=$a(10),$fe(254)",
+                verb.to_ascii_lowercase()
+            )
+        );
+    }
     let all = service
         .handle(&mut client, "[5] ID //HARNESS/254/p/5 all")
         .await;
@@ -24005,4 +24115,394 @@ async fn clock_master_settings_sample_at_startup_and_emit_updates() {
     );
     drop(service);
     std::fs::remove_file(path).unwrap();
+}
+
+#[tokio::test]
+async fn discovery_java_help_census() {
+    let capture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../toolkit-cli/research/fixtures/native-cgate-help-differential-acceptance.json"
+    ))
+    .unwrap();
+    let target = &capture["profiles"]["target_cgate_3_4"];
+    let rows = target["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 431);
+    let (pci_client, _remote) = pci();
+    let service = Service::new(&fixture(), None, state_path(), pci_client, None).unwrap();
+    let mut client = ClientState::default();
+    let mut mock = crate::Server::new(crate::AccessLevel::Program);
+    let mut mismatches = Vec::new();
+    for entry in rows.iter().chain(std::iter::once(&target["help_star"])) {
+        let cmd = format!("[h] {}", entry["command"].as_str().unwrap());
+        let expected: String = entry["response"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| format!("[h] {}\n", s.as_str().unwrap()))
+            .collect();
+        for (endpoint, reply) in [
+            ("mock", mock.handle(&cmd)),
+            ("service", service.handle(&mut client, &cmd).await),
+        ] {
+            if crate::format_response(&reply) != expected {
+                mismatches.push(format!("{endpoint} {cmd}"));
+            }
+        }
+    }
+    for (query, canonical) in [
+        ("? nEt   Sync", "HELP NET SYNC"),
+        ("HELP", "HELP HELP"),
+        ("?", "HELP HELP"),
+        ("? APIVER", "HELP APIVER"),
+    ] {
+        let expected = mock.handle(&format!("[h] {canonical}"));
+        let alias = format!("[h] {query}");
+        assert_eq!(
+            crate::format_response(&mock.handle(&alias)),
+            crate::format_response(&expected)
+        );
+        assert_eq!(
+            crate::format_response(&service.handle(&mut client, &alias).await),
+            crate::format_response(&expected)
+        );
+    }
+    assert!(
+        mismatches.is_empty(),
+        "{} discrepancies, first: {:?}",
+        mismatches.len(),
+        mismatches.first()
+    );
+}
+
+#[tokio::test]
+async fn discovery_java_versions() {
+    let (pci_client, _remote) = pci();
+    let service = Service::new(&fixture(), None, state_path(), pci_client, None).unwrap();
+    let mut client = ClientState::default();
+    let mut mock = crate::Server::new(crate::AccessLevel::Program);
+    for (cmd, details) in [
+        ("APIVER", false),
+        ("apiver DeTaILs", true),
+        ("APIVER other details", false),
+        ("APIVER details extra", true),
+    ] {
+        let request = format!("[v] {cmd}");
+        for reply in [
+            mock.handle(&request),
+            service.handle(&mut client, &request).await,
+        ] {
+            assert_eq!(reply.status, 138);
+            let wire = crate::format_response(&reply);
+            let lines: Vec<_> = wire.lines().collect();
+            // Ordered, tagged build-2001 default and DETAILS envelopes.
+            let digest = if details {
+                "5c3550854858ceb25585fdb497aadf7236af56ae06180603e26bcfe64380e342"
+            } else {
+                "584086c440b16f9c913a73d631229cae5606b25b4f3f47cafc7d1d7eb83e42c4"
+            };
+            assert_eq!(crate::manual::sha256_hex(wire.as_bytes()), digest);
+            assert_eq!(lines.len(), 45);
+            assert_eq!(
+                wire.matches(" LastChange=\"").count(),
+                if details { 45 } else { 0 }
+            );
+            assert!(lines[0].starts_with("[v] 138-event=2.1"));
+            assert!(lines[44].starts_with("[v] 138 legacy-marpa=1.0"));
+            assert!(lines[..44].iter().all(|line| line.starts_with("[v] 138-")));
+        }
+    }
+}
+
+#[tokio::test]
+async fn java_additional_roots_respect_session_and_access() {
+    let (pci_client, _remote) = pci();
+    let service = Service::new(&fixture(), None, state_path(), pci_client, None).unwrap();
+    let mut client = ClientState::default();
+    for command in ["JPYTHON", "=", "WEB"] {
+        assert_eq!(
+            service
+                .handle(&mut client, &format!("[a] {command}"))
+                .await
+                .status,
+            408
+        );
+    }
+    let job = service
+        .handle(&mut client, "[j] HELP START_BACKGROUND_JOB")
+        .await;
+    assert!(job.lines[0].contains("START_BACKGROUND_JOB"));
+    let mut another = ClientState::default();
+    let mut restart = service.subscribe_restart();
+    let mut shutdown = service.subscribe_shutdown();
+    assert_eq!(service.handle(&mut client, "[r] RESTART").await.status, 600);
+    assert_eq!(
+        service.handle(&mut another, "[n] CONFIRM").await.status,
+        400
+    );
+    service.handle(&mut client, "[x] NOOP").await;
+    assert_eq!(service.handle(&mut client, "[y] CONFIRM").await.status, 400);
+    assert_eq!(service.handle(&mut client, "[r] RESTART").await.status, 600);
+    assert_eq!(
+        service.handle(&mut client, "[y] CONFIRM").await.final_text,
+        "205 Restart confirmed."
+    );
+    assert!(shutdown.try_recv().is_err());
+    restart.try_recv().unwrap();
+}
+
+#[tokio::test]
+async fn supplemental_reads_check_native_limits_and_unit_metadata() {
+    let (pci_client, _remote) = pci();
+    let service = Service::new(&fixture(), None, state_path(), pci_client, None).unwrap();
+    let mut client = ClientState::default();
+    for (cmd, status) in [
+        ("RECALL 254/p/5 0 9", 405),
+        ("GETSTATUS 254/p/5 20 17", 405),
+        ("RECALL 254/p/5 $ff 2", 405),
+        ("GETSTATUS 254/p/5 X", 400),
+        ("DBGETMETA", 400),
+    ] {
+        assert_eq!(
+            service
+                .handle(&mut client, &format!("[i] {cmd}"))
+                .await
+                .status,
+            status,
+            "{cmd}"
+        );
+    }
+    let reply = service
+        .handle(&mut client, "[i] DBGETMETA //HARNESS/254/p/5/")
+        .await;
+    assert_eq!(reply.status, 342, "{reply:?}");
+    let model = service.model.lock().await;
+    let net = &model.projects["HARNESS"].networks[&254];
+    assert_eq!(
+        reply.lines,
+        [
+            format!("//HARNESS/254/p/5/OID={}", net.units[&5].oid),
+            format!("//HARNESS/254/p/5/ParentOID={}", net.oid)
+        ]
+    );
+    assert_eq!(reply.final_text, "342 //HARNESS/254/p/5/Type=Unit");
+}
+
+#[test]
+fn java_root_census_tracks_dispatch_without_claiming_full_compatibility() {
+    let roots: Vec<String> = serde_json::from_str(include_str!(
+        "../../../testdata/vectors/cgate_java_roots.json"
+    ))
+    .unwrap();
+    assert_eq!(roots.len(), 108);
+    let missing = roots
+        .iter()
+        .map(String::as_str)
+        .filter(|name| !Service::native_logs_command_entry(name))
+        .collect::<Vec<_>>();
+    assert_eq!(missing, JAVA_UNIMPLEMENTED_ROOTS);
+    assert!(missing.is_empty());
+}
+
+#[tokio::test]
+async fn native_write_policy() {
+    let (pci, mut remote) = pci();
+    let service = Service::new(&fixture(), None, state_path(), pci, None).unwrap();
+    let mut client = ClientState::default();
+    for (cmd, status) in [
+        ("STORE //HARNESS/254/p/5 1", 400),
+        ("STORE //HARNESS/254/p/5 255 1 2", 405),
+        ("STORE //HARNESS/254/p/5 0 256", 400),
+        ("STORE //HARNESS/254/p/5 0 1 2 3 4 5 6 7 8 9", 400),
+        ("CI x GET 8 254 0 9", 400),
+        ("CONFIG SET allow-recall-write no", 200),
+        ("STORE //HARNESS/254/p/5 1 2", 420),
+        ("CI x SET 9 254 1281 1 2", 310),
+        ("SAVE_TO_NVM //HARNESS/254/p/5", 401),
+        ("DEBUG //HARNESS/254/p/5", 408),
+        ("DEBUG //HARNESS/254", 300),
+        ("TEST_RESPONSE 254 05013800790147", 400),
+        ("TEST_RESPONSE 254 8605100032202000", 400),
+        ("TEST_RESPONSE 253 05013800790148", 401),
+    ] {
+        let reply = service.handle(&mut client, &format!("[test] {cmd}")).await;
+        assert_eq!(reply.status, status, "{cmd}: {reply:?}");
+        if reply.status == 310 {
+            assert_eq!(reply.final_text, "310 x -1")
+        }
+    }
+    for (cmd, level) in [
+        ("CI x GET 2 254 1 1", CgateAccessLevel::Monitor),
+        ("CI x SET 9 254 1281 1 2", CgateAccessLevel::Operate),
+        ("STORE //HARNESS/254/p/5 1 2", CgateAccessLevel::Admin),
+        ("DEBUG 254", CgateAccessLevel::Admin),
+        (
+            "TEST_RESPONSE 254 05013800790148",
+            CgateAccessLevel::Program,
+        ),
+        ("SAVE_TO_NVM //HARNESS/254/p/5", CgateAccessLevel::Debug),
+    ] {
+        let mut low = ClientState {
+            access_level: Some(level),
+            ..Default::default()
+        };
+        assert_eq!(
+            service.handle(&mut low, &format!("[d] {cmd}")).await.status,
+            420,
+            "{cmd}"
+        );
+    }
+    assert!(
+        tokio::time::timeout(Duration::from_millis(30), remote.read_u8())
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn native_ci_observes_test_response() {
+    let (pci, _remote) = pci();
+    let service = Service::new(&fixture(), None, state_path(), pci, None).unwrap();
+    let mut client = ClientState::default();
+    for (cmd, expected) in [
+        ("TEST_RESPONSE 254 05013800790148", "200 OK."),
+        ("CI x GET 2 254 1 1", "310 x 255"),
+        ("CI list GET 4 //HARNESS/254/56 0 17", "310 list 2 0"),
+        ("CI x SET 16 254 1 1 4", "310 x 4"),
+        ("CI x GET 16 254 1 1", "310 x 4"),
+        ("CI x GET 2 253 1 1", "311 x 0"),
+        ("CI x GET 1 254 0 1", "310 x 0"),
+        ("CI x GET 3 254 0 1", "310 x -1"),
+        ("CI x GET 7 254 0 1", "310 x -1"),
+        ("CI x GET 10 254 0 1", "310 x -1"),
+        ("CI x GET 11 254 0 1", "310 x -1"),
+        ("CI x GET 12 254 0 1", "310 x -1"),
+        ("CI x GET 14 254 99 1", "310 x -1"),
+        ("CI x GET 15 254 99 1", "310 x 0"),
+        ("HELP CI", "400 Syntax Error."),
+        ("HELP STORE", "400 Syntax Error."),
+    ] {
+        let result = service.handle(&mut client, &format!("[a] {cmd}")).await;
+        assert_eq!(result.final_text, expected, "{cmd}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn native_store_and_nvm_use_correlated_pci() {
+    let path = state_path();
+    let dir = path.with_extension("native-units");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("TESTUNIT.xml"),r#"<UnitSpecification><Parameters><Param><Name>Gamma</Name><Type>int</Type><Address>$40</Address><ArraySize>2</ArraySize><ProgramMethod>ncc</ProgramMethod><Protection>none</Protection></Param></Parameters></UnitSpecification>"#).unwrap();
+    let (pci, remote) = pci();
+    let (read, mut write) = tokio::io::split(remote);
+    let mut read = BufReader::new(read);
+    let reset = tokio::spawn({
+        let pci = pci.clone();
+        async move { pci.pci_reset().await }
+    });
+    for _ in 0..8 {
+        database_pci_line(&mut read).await;
+    }
+    reset.await.unwrap().unwrap();
+    std::fs::write(dir.join("cbusunits.xml"), r#"<CBusUnits><Units><Unit><CatalogNumber>A</CatalogNumber><FirmwareRevisions><Revision><UnitType>TESTUNIT</UnitType><MinVersion>1.0.00</MinVersion><MaxVersion>9</MaxVersion><ClassName>CBusTemperatureSensor</ClassName></Revision></FirmwareRevisions></Unit></Units></CBusUnits>"#).unwrap();
+    let service = Service::new(&fixture(), None, path, pci, Some(dir.clone())).unwrap();
+    {
+        let mut model = service.model.lock().await;
+        let net = model
+            .projects
+            .get_mut("HARNESS")
+            .unwrap()
+            .networks
+            .get_mut(&254)
+            .unwrap();
+        net.state = NetworkState::Ok;
+        net.physical.insert(5, Unit::blank(5, "TESTUNIT"));
+        net.physical.get_mut(&5).unwrap().firmware = "2.0.00".into();
+        net.physical.get_mut(&5).unwrap().unit_type = "TESTUNIT".into();
+    }
+    for (cmd, wire, cal, status) in [
+        (
+            "STORE //HARNESS/254/p/5 23 1",
+            "\\460500A3171701",
+            vec![0x3b, 0x17, 0x17],
+            522,
+        ),
+        (
+            "CI x SET 15 254 5 1 1",
+            "\\4605002A0E02",
+            vec![0x83, 14, 22, 128],
+            310,
+        ),
+        (
+            "STORE //HARNESS/254/p/5 $20 $AB 10",
+            "\\460500A42020AB10",
+            vec![0x32, 0x20, 0x20],
+            200,
+        ),
+        (
+            "CI x SET 9 254 1313 1 7",
+            "\\460500A3212107",
+            vec![0x32, 0x21, 0x21],
+            310,
+        ),
+        (
+            "CI x GET 9 254 1313 1",
+            "\\4605001A2101",
+            vec![0x82, 0x21, 7],
+            310,
+        ),
+        (
+            "CI x GET 8 254 1313 1",
+            "\\4605002A2101",
+            vec![0x82, 0x21, 7],
+            310,
+        ),
+        (
+            "SAVE_TO_NVM //HARNESS/254/p/5",
+            "\\460500E3810004",
+            vec![0xe4, 0x83, 0, 4, 2],
+            522,
+        ),
+        (
+            "SAVE_TO_NVM //HARNESS/254/p/5",
+            "\\460500E3810004",
+            vec![0xe4, 0x83, 0, 4, 0],
+            200,
+        ),
+    ] {
+        let worker = service.clone();
+        let request = tokio::spawn(async move {
+            worker
+                .handle(&mut ClientState::default(), &format!("[n] {cmd}"))
+                .await
+        });
+        let frame = tokio::time::timeout(Duration::from_secs(3), database_pci_line(&mut read))
+            .await
+            .unwrap_or_else(|_| panic!("no frame for {cmd}"));
+        assert!(frame.starts_with(wire.as_bytes()), "{cmd} {frame:?}");
+        database_pci_reply(&mut write, 6, &cal).await;
+        if cal[0] == 0x32 {
+            database_pci_reply(&mut write, 5, &[0x32, cal[1], 0]).await;
+        }
+        database_pci_reply(&mut write, 5, &cal).await;
+        let result = request.await.unwrap();
+        assert_eq!(result.status, status, "{cmd}: {result:?}");
+        if cmd.starts_with("STORE") && status == 200 {
+            assert_eq!(result.final_text, "200 OK: //HARNESS/254/p/5");
+        } else if cmd.starts_with("CI x SET 15") {
+            assert_eq!(result.final_text, "310 x 0");
+            let readback = service
+                .handle(&mut ClientState::default(), "[x] CI read GET 13 254 5 2")
+                .await;
+            assert_eq!(readback.final_text, "310 read 5760 -1");
+        } else if cmd.starts_with("STORE") && status == 522 {
+            assert!(
+                result.final_text.contains("Negative Acknowledge"),
+                "{result:?}"
+            );
+        } else if status == 310 {
+            assert_eq!(result.final_text, "310 x 7")
+        }
+    }
+    std::fs::remove_file(dir.join("cbusunits.xml")).unwrap();
+    std::fs::remove_file(dir.join("TESTUNIT.xml")).unwrap();
+    std::fs::remove_dir(dir).unwrap();
 }

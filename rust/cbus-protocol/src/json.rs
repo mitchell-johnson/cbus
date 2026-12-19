@@ -896,6 +896,7 @@ pub fn cal_to_json(c: &Cal) -> Value {
                     "status": status, "data_hex": hex::encode(data)}),
         Cal::SetPage { page } => json!({"cal": "set_page", "page": page}),
         Cal::Identify { attribute } => json!({"cal": "identify", "attribute": attribute}),
+        Cal::GetStatus { param, count } => json!({"cal":"get_status","param":param,"count":count}),
         Cal::Recall { param, count } => {
             json!({"cal": "recall", "param": param, "count": count})
         }
@@ -2102,6 +2103,10 @@ pub fn cal_from_json(d: &Value) -> Result<Cal, JErr> {
         }),
         "identify" => Ok(Cal::Identify {
             attribute: get_u8(d, "attribute")?,
+        }),
+        "get_status" => Ok(Cal::GetStatus {
+            param: get_u8(d, "param")?,
+            count: get_u8(d, "count")?,
         }),
         "recall" => Ok(Cal::Recall {
             param: get_u8(d, "param")?,

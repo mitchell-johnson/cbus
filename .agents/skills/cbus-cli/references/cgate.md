@@ -8,16 +8,16 @@ Windows for live eDLT static-label reads. Read `docs/cmqttd-cgate.md` for the
 current supported operations and remaining C-Gate replacement work. Query
 `CMQTT CAPABILITIES` before assuming an operation is implemented. Physical reads:
 
-The embedded service's primary matrix is complete: 431 inventoried paths split
-into 230 physical, 199 local/session, no blanket fail-closed 502 paths, and the
-two native-obsolete `NET CHECK_UNRAVEL` and `NET STATE_INTERVAL` paths. All 429
+The embedded service's primary matrix is complete: 434 inventoried paths split
+into 232 physical, 200 local/session, no blanket fail-closed 502 paths, and the
+two native-obsolete `NET CHECK_UNRAVEL` and `NET STATE_INTERVAL` paths. All 432
 non-obsolete paths have a primary route. This does not make
 `full_cgate_compatibility` true: selector-specific refusals, private vendor
 formats, device/topology/timing behavior, and broad hardware acceptance remain
 separate boundaries.
 
 For machine-readable per-path scope, inspect
-`toolkit-cli/src/cbus_toolkit/cgate-contract-inventory.json`. It covers the 431
+`toolkit-cli/src/cbus_toolkit/cgate-contract-inventory.json`. It covers the 434
 primary and 11 supplement paths with selector, session, target, authorization,
 response/event, effect/routing and implementation/acceptance axes. A resolved
 routing or LOGIN-gate subaxis is not path acceptance. Preserve every
@@ -1681,8 +1681,8 @@ single-repository operations; `portable_repository_transforms` lists all five
 implemented leaves over `cmqttd-portable-project-v14`; and
 `vendor_repository_transforms: false` preserves the private Schneider-format
 boundary. `full_cgate_command_path_coverage: true` accompanies
-`cgate_inventory_paths: 431`, `cgate_non_obsolete_paths: 429`,
-`cgate_physical_paths: 230`, `cgate_local_session_paths: 199`,
+`cgate_inventory_paths: 434`, `cgate_non_obsolete_paths: 432`,
+`cgate_physical_paths: 232`, `cgate_local_session_paths: 200`,
 `cgate_fail_closed_paths: 0`, `cgate_obsolete_paths: 2`, and
 `cgate_rejected_paths: 0`.
 `full_cgate_compatibility` remains false while selector, native-format,
@@ -2284,7 +2284,7 @@ The user-facing CLI is Python `cbus-toolkit cgate`; see [toolkit.md](toolkit.md)
 
 ## What is supported
 
-The maintained registry combines 224 public headings from C-Gate manual section 4.5 with 268 registered bytecode command paths, producing 431 unique paths after overlap removal. Tests assert inventory sizes, uniqueness, help visibility, parser reachability, and dispatch reachability. Unknown commands return an error.
+The maintained registry combines 224 public headings from C-Gate manual section 4.5 with 268 registered bytecode command paths and three recovered Toolkit roots, producing 434 unique paths after overlap removal. Tests assert inventory sizes, uniqueness, help visibility, parser reachability, and dispatch reachability. Unknown commands return an error.
 
 Core project, database, network, unit, group-level, label, lock, session, event, repository, and PP programming flows use shared in-memory state. Specialist application and hardware-facing commands have deterministic handlers so a client can exercise every registered path without Schneider services or physical equipment.
 

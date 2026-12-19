@@ -323,6 +323,7 @@ async fn serve(stream: TcpStream, hub: Arc<Mutex<Hub>>) {
         }
     }
     let mut reader = BufReader::new(reader);
+    let mut pending_exit = None;
     loop {
         let line = tokio::select! {
             biased;
@@ -347,6 +348,9 @@ async fn serve(stream: TcpStream, hub: Arc<Mutex<Hub>>) {
         {
             continue;
         }
+        // EVENT, SESSION_ID and documents can finish outside Server::handle.
+        // They also consume any preceding confirmation on this connection.
+        let mut previous = pending_exit.take();
         let tagged_hash_comment = raw
             .strip_prefix('[')
             .and_then(|line| line.split_once(']'))
@@ -442,8 +446,13 @@ async fn serve(stream: TcpStream, hub: Arc<Mutex<Hub>>) {
             if hub.subs.get(&id).is_none_or(|sub| sub.tx.is_closed()) {
                 break;
             }
-            hub.session_identity(id, &raw)
-                .unwrap_or_else(|| hub.dispatch(id, native_xml, |server| server.handle(&raw)))
+            hub.session_identity(id, &raw).unwrap_or_else(|| {
+                hub.dispatch(id, native_xml, |server| {
+                    let response = server.handle_for_session(&raw, &mut previous);
+                    pending_exit = previous;
+                    response
+                })
+            })
         };
         track_subscription(&hub, id, &head, &resp).await;
         if resp.status == 204 {

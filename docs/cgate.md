@@ -18,7 +18,8 @@ The registry contains:
 
 - 224 command headings from C-Gate manual section 4.5.
 - 268 command paths recovered from the registered command inventory.
-- 431 unique paths after overlaps are removed.
+- Three additional recovered roots, `ID`, `SEND` and `START_BACKGROUND_JOB`.
+- 434 unique paths after overlaps are removed.
 
 Tests assert the inventory sizes, uniqueness, help exposure, parser reachability, and dispatch reachability. Unknown commands return an error response instead of silently succeeding.
 

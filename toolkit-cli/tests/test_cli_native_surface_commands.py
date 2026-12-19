@@ -614,10 +614,8 @@ class ToolkitFamilyWireTests(ToolkitCommandFamilyTests):
             with self.subTest(reply=reply), peer([[reply]]) as ((host, port), sent):
                 failure = self.cli_failure(host, port, "id", "//TEST/254/p/22", "type")
             self.assertEqual(sent, [b"[1] ID //TEST/254/p/22 type\r\n"])
-            # The transport surfaces 7xx/8xx rows as statusless; the receipt
-            # uses the class's recorded fallthrough instead of the code.
-            self.assertEqual(failure["reply_classification"], "statusless_row")
-            self.assertIn("Could not read unit ID", json.dumps(failure))
+            self.assertEqual(failure["reply_classification"], "recorded")
+            self.assertEqual(failure["response"], reply.decode().strip()[4:])
         with peer([[b"[1] 401 Bad object or device ID\r\n"]]) as ((host, port), sent):
             failure = self.cli_failure(host, port, "id", "//TEST/254/p/22", "type")
         self.assertEqual(sent, [b"[1] ID //TEST/254/p/22 type\r\n"])
@@ -940,9 +938,9 @@ class NetworkCommissioningReplyTests(ToolkitCommandFamilyTests):
                     b"[1] 120-Net Sync: Unit errors at: 255\r\n"
                     b"[1] 200 OK.\r\n"]]) as ((host, port), sent):
             result = self.cli(host, port, "network", "sync", "//TEST/254", "--fast")
-        self.assertEqual(sent, [b"[1] NET SYNC //TEST/254 fast\r\n"])
+        self.assertEqual(sent, [b"[1] NET SYNC //TEST/254 fast 2\r\n"])
         self.assertEqual(result["operation"], "net-sync")
-        self.assertEqual(result["command"], "NET SYNC //TEST/254 fast")
+        self.assertEqual(result["command"], "NET SYNC //TEST/254 fast 2")
         self.assertEqual(result["response"], "200 OK.")
         self.assertFalse(result["duplicate_reported"])
         self.assertEqual(result["rows"][-1], "200 OK.")
@@ -960,7 +958,7 @@ class NetworkCommissioningReplyTests(ToolkitCommandFamilyTests):
             with self.subTest(reply=reply), peer([[reply]]) as ((host, port), sent):
                 failure = self.cli_failure(host, port, "network", "sync",
                                            "//TEST/254", "--fast")
-            self.assertEqual(sent, [b"[1] NET SYNC //TEST/254 fast\r\n"])
+            self.assertEqual(sent, [b"[1] NET SYNC //TEST/254 fast 2\r\n"])
             self.assertEqual(failure["reply_classification"], classification)
             self.assertFalse(failure["cgate_accepted"])
             self.assertFalse(failure["automatic_replay"])
@@ -996,8 +994,8 @@ class NetworkCommissioningReplyTests(ToolkitCommandFamilyTests):
             reply = ("[1] 408 Operation failed: " + fragment + "\r\n").encode()
             with self.subTest(fragment=fragment), peer([[reply]]) as (
                     (host, port), sent):
-                failure = self.cli_failure(host, port, "network", "sync-new",
-                                           "//TEST/254", "--unit", "4")
+                invoke = self.cli if disposition == "finish" else self.cli_failure
+                failure = invoke(host, port, "network", "sync-new", "//TEST/254", "--unit", "4")
             self.assertEqual(sent, [b"[1] NET SYNCNEW //TEST/254 4\r\n"])
             self.assertFalse(failure["cgate_accepted"])
             self.assertEqual(failure["reply_classification"], "recorded")

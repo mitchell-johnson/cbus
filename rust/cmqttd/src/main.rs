@@ -339,16 +339,19 @@ async fn main() {
     spawn_shutdown_handler(client.clone());
     if let Some(service) = &cgate {
         let mut shutdown = service.subscribe_shutdown();
+        let mut restart = service.subscribe_restart();
         let shutdown_client = client.clone();
         tokio::spawn(async move {
-            if shutdown.recv().await.is_ok() {
-                // Let the command listener flush the native 206 reply before
-                // terminating the process, then drain MQTT in the same way as
-                // SIGINT/SIGTERM.
+            let (result, code) = tokio::select! {
+                result = shutdown.recv() => (result, 0),
+                result = restart.recv() => (result, 126),
+            };
+            if result.is_ok() {
+                // Allow the listener to flush the final 205/206 before MQTT teardown.
                 tokio::time::sleep(Duration::from_millis(100)).await;
-                tracing::info!("confirmed C-Gate SHUTDOWN received; disconnecting from MQTT");
+                tracing::info!(code, "confirmed C-Gate exit request");
                 flush_mqtt_before_exit(&shutdown_client).await;
-                std::process::exit(0);
+                std::process::exit(code);
             }
         });
     }

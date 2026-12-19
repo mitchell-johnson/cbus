@@ -261,11 +261,22 @@ def _accepted_family_receipt(operation, command, response, *, rows=None, **extra
     return receipt
 
 
+def _check_progress(operation, command, response, failures):
+    # Toolkit remembers the first failing row even if a final OK follows.
+    for row in response.lines[:-1]:
+        if row.startswith("120-") and any(fragment in row for fragment in failures):
+            raise NativeCommandError(f"C-Gate refused {operation}: {row}", {
+                **_family_receipt(), "operation": operation, "command": command,
+                "cgate_accepted": False, "response": row, "final": response.final,
+                "reply_classification": "recorded",
+            })
+
+
 def _syncnew_refused(operation, command, response):
     lines = _reply_lines(response)
     disposition = None
     for line in lines:
-        if "408 Operation failed:" not in line:
+        if response.status != 408 or not line.startswith("408 Operation failed:"):
             continue
         if any(fragment in line for fragment in _SYNCNEW_FINISH_FRAGMENTS):
             disposition = "finish"
@@ -283,6 +294,8 @@ def _syncnew_refused(operation, command, response):
     }
     if disposition:
         details["toolkit_reply_disposition"] = disposition
+    if disposition == "finish":
+        return {**details, "rows": lines, "no_change": True}
     raise NativeCommandError(line, details) from None
 
 
@@ -356,8 +369,7 @@ class NativeNetworks:
 
     def synchronize(self, address, *, fast=False, retries=None):
         command = f"NET SYNC {_token(address)}" + (" fast" if fast else "")
-        if retries is not None:
-            command += " " + _address(retries)
+        command += " " + _address(2 if retries is None else retries)
         operation = "net-sync"
         try:
             response = self.client.command(command)
@@ -367,6 +379,7 @@ class NativeNetworks:
             _family_transport_refusal(operation, command, error)
         rows = list(response.lines)
         progress = rows[:-1]
+        _check_progress(operation, command, response, ("MMI failure", "already in progress"))
         required = (
             any("120-Net Sync: started at" in row for row in progress)
             and any("Unit error count: " in row for row in progress)
@@ -393,7 +406,7 @@ class NativeNetworks:
         try:
             response = self.client.command(command)
         except CGateError as error:
-            _syncnew_refused(operation, command, error.response)
+            return _syncnew_refused(operation, command, error.response)
         except RuntimeError as error:
             _family_transport_refusal(operation, command, error)
         rows = list(response.lines)
@@ -624,6 +637,7 @@ class NativeNetworks:
             _family_transport_refusal(operation, command, error)
         rows = list(response.lines)
         progress = rows[:-1]
+        _check_progress(operation, command, response, _UNRAVEL_ERROR_FRAGMENTS)
         valid_final = response.final in ("200 OK.", "200 OK") or (
             units is not None and response.final == "202 Done"
         )
@@ -656,7 +670,21 @@ class NativeNetworks:
         if flags and not (xml or details):
             raise ValueError("Tree sync flags require XML output")
         command = "TREEXMLDETAIL" if details else "TREEXML" if xml else "TREE"
-        return self.client.command(f"{command} {_token(address)}" + (" " + " ".join(flags) if flags else ""))
+        wire = f"{command} {_token(address)}" + (" " + " ".join(flags) if flags else "")
+        if command != "TREEXML":
+            return self.client.command(wire)
+        try:
+            reply = self.client.command(wire)
+        except CGateError as error:
+            if error.response.status != 401:
+                raise
+            # Toolkit produces an empty tree. Keep the server refusal visible.
+            raise NativeCommandError(str(error), {
+                "status": 401, "final": error.response.final, "xml": "",
+                "cgate_accepted": False, "automatic_replay": False,
+            }) from None
+        return {"lines": reply.lines, "status": reply.status, "final": reply.final,
+                "xml": "".join(row[4:] for row in reply.lines if row.startswith(("347-", "347 ")))}
 
     def rename(self, address, new_address, *, fix_references=True):
         return self.client.command(f"NET RENAME {_token(address)} {_address(new_address)}" +

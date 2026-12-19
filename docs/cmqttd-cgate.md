@@ -5,10 +5,10 @@ interfaces share the same `PciClient`, writer, pacing, initialization and CNI
 socket. Neither Windows nor Schneider's C-Gate process is required for the
 operations listed here. `cgate-mock` remains a separate test server.
 
-The executable primary-routing matrix covers all 431 maintained paths: 230 are
-physical, 199 are local/session, none is a blanket fail-closed 502 path, and
+The executable primary-routing matrix covers all 434 maintained paths. Of these, 232 are
+physical, 200 are local/session, none is a blanket fail-closed 502 path, and
 `NET CHECK_UNRAVEL` plus `NET STATE_INTERVAL` retain their native obsolete 400
-behavior. All **429/429 non-obsolete** paths therefore have a primary route.
+behavior. All **432/432 non-obsolete** paths therefore have a primary route.
 The rejected class is also empty. `CMQTT CAPABILITIES` reports
 `full_cgate_command_path_coverage: true` and the seven inventory/class counters;
 it still reports `full_cgate_compatibility: false` because a
@@ -1145,6 +1145,92 @@ CFR 0.152 decompilation; no decompiled code is committed.
 | Specialist inbound events | Air-Conditioning, Audio, Security, Measurement, Media Transport, Telephony, Identify, Short Message, Error Reporting, Trigger, Enable, Clock, Temperature and Access Control SALs log level-8 `702 ADDRESS - [tag] NAME DETAIL sourceUnit=N` (Identify: level-7 `730`) with a `#s# [# ]tag NAME ADDRESS VALUES #sourceunit=N OID=` row; every packet also logs a level-8 `734` trace; lenient decoders read the PCI checksum as a missing byte, mask reserved bits, accept trailing bytes after an 824, and ignore the first broadcast to a new Temperature group; a truncated Clock update raises `903` and stops monitor decoding | Emits the same `702`/`730` and status rows (so `EVENT ON`'s default level 5 filters them, as natively), but no `734`, `824` or lazy-creation rows; fails closed on the lenient forms; reports every Temperature broadcast; keeps opcode-0x01 Trigger MIN as `event action=0`, Trigger labels as label observations, the Audio A0 extension above, derived Clock weekday/DST bytes, the settled Identify level on TERMINATERAMP, ASCII-escaped non-UTF-8 Media Transport text and its own `#e# network locate` row | `native_cgate_specialist_events.json` (`native_specialist_event_probe.py`; 256 SALs, 29 recorded deviations), `specialist_fanout_matches_every_native_captured_row` |
 | `CMQTT ...` and `UNIT IDENTIFY` | Not native commands | cmqttd-only extensions | [Live label reads](#live-label-reads) |
 
+## Command discovery and unit identification
+
+Both Rust endpoints support `HELP`, its `?` alias, multiword topics and
+`HELP *`. The build 2001 [HELP census](../toolkit-cli/docs/native-cgate-help-differential.md)
+covers 431 paths and the wildcard. The three later roots use help metadata
+from the Java handlers. The census includes 38 syntax errors, which describe
+help visibility only. For example, `HELP PP LOAD` can fail while the command
+itself is available. The ACCESS management check still applies.
+
+`APIVER` and `APIVER DETAILS` return the ordered 45-entry default build 2001
+catalogue. These values identify the compatibility profile. Use
+`CMQTT CAPABILITIES` for actual backend limits. To regenerate the catalogues,
+run `python3 scripts/cgate_discovery.py /path/to/cbus-decompiled` from
+`rust/` with decompiled revision `4eaa1535`. The tests compare the tagged HELP
+output to the original capture and check both version envelopes.
+
+`ID //PROJECT/254/p/5 manufacturer` accepts `man` and `0` as aliases.
+cmqttd uses IDENTIFY attributes 0, 1 and 2 for manufacturer, type and
+version on the direct network or a resolved bridge route. The mock needs
+a populated Manufacturer field. Both return the native literal
+`summary=[not available]` for a known unit. Gateway-specific status selectors
+and hardware acceptance remain open.
+
+### Java registrations outside the maintained matrix
+
+The case-preserving [Java archive](https://github.com/mitchell-johnson/cbus-decompiled/tree/4eaa1535f7effe4b88e13dfc34951eb9a707e7a8/archives)
+contains [108 literal root registrations](../rust/testdata/vectors/cgate_java_roots.json).
+These include aliases and classes whose availability depends on the profile.
+This count measures top-level names. The 434-path routing matrix also counts
+subcommands. The two inventories overlap.
+
+- The daemon recognizes all 108 literal root names. Its dispatch test and
+  `CMQTT CAPABILITIES` field `java_unimplemented_roots` check registration
+  only. `java_partial_roots` highlights selected incomplete handlers.
+  `full_cgate_compatibility` remains false.
+- `RECALL //PROJECT/254/p/5 $20 2` and `GETSTATUS //PROJECT/254/p/5 $20 2`
+  use distinct CAL opcodes 1A and 2A on cmqttd. Use a single canonical unit
+  on an open network. The offset is decimal or dollar-prefixed hexadecimal.
+  Count defaults to one and is limited to eight or sixteen respectively.
+  The mock has no physical source for these bytes. Direct two-byte reads
+  were checked with a simulated PCI peer. Routed hardware remains unverified.
+- `DBGETMETA` reports OID, parent OID and type for exact numeric database
+  paths. Project identities absent from the local model appear as `null`.
+  Wildcards, application-name enrichment and all vendor selectors remain open.
+- `RESTART` requires Admin access and the same login gate as `SHUTDOWN`.
+  Issue `CONFIRM` as the next command on that connection. cmqttd replies
+  205 and exits with code 126. A supervisor must relaunch it. The mock
+  acknowledges the sequence and stays running.
+- `JPYTHON` and `=` reproduce the unavailable interpreter response.
+  `WEB` models a missing optional Java class. No interpreter or optional
+  web server is started. These responses are based on source inspection.
+
+### Extra Java handlers in cmqttd
+
+These commands run on the daemon. The in-memory mock has no physical PCI
+source. Handler references point to case-sensitive files in the Java archive
+at `4eaa1535`. The optional programming login applies to all five commands.
+
+| Command | Minimum role | Implemented scope |
+| --- | --- | --- |
+| `CI` (`nx.java`) | Operate | `CI id GET selector target start count` or `CI id SET selector target start count value`. Replies carry the supplied id. Byte access also requires the corresponding STORE, RECALL or GETSTATUS role. |
+| `DEBUG` (`pF.java`) | Program | Network state, clock, physical count and retries. Missing and non-debuggable objects return distinct 408 replies. The JVM scheduler and interface diagnostics are absent. |
+| `SAVE_TO_NVM` (`nI.java`) | Clipsal | One known unit with an NCC catalogue specification. Uses CAL EXECUTE and POLL on the active direct or bridged PCI connection. |
+| `STORE` (`nN.java`) | Program | One known unit, one offset and one to eight bytes. Decimal and dollar-prefixed hex are accepted. After a hex byte, Java keeps parsing subsequent bytes as hex. The ACK must match the route, unit, offset and tag. A 200 confirms an ACK only. |
+| `TEST_RESPONSE` (`nP.java`) | Debug | Checksummed hexadecimal point-to-multipoint observations on the bound network update C-Gate state and events. Injected data cannot acknowledge real PCI operations. |
+
+`CONFIG SET allow-recall-write no` immediately blocks STORE and CI selector
+9 writes. The default is `yes`. Live writes require a single canonical unit
+address on an open network without a competing programming lock. Multiple
+targets, ambiguous serials and writes crossing the end of memory are refused.
+An uncertain transaction is never replayed. Test writes only on isolated
+equipment. Persistence across power loss has not been verified.
+
+CI selectors 1–16 cover error queues, lighting levels, terminal levels,
+packed on/off bits, unit and group counts, extended terminals, status bytes,
+parameter bytes, current sense, device status, light and temperature samples,
+unit presence, sample refresh and group ramp time. Selectors 8 and 9 encode
+the unit and byte offset as `unit * 256 + offset`. Reads span at most eight
+bytes. Selector 15 refreshes samples using the configured catalogue class.
+The device model is partial. Terminal levels use stored group assignments,
+error queues cover connection loss, and unit presence derives from live
+inventory and database records. Vendor-specific terminal logic, other
+diagnostics, wildcard targeting and hardware timing still need comparison.
+The simulated PCI tests exercise ACK, NAK, wrong-unit and wrong-tag traffic,
+temperature refresh, EXECUTE busy and successful completion.
+
 ## Outstanding replacement work
 
 The hostname/TLS admission matrix remains a historical native capture from
@@ -1161,16 +1247,15 @@ source; the later change to the uncalled `verify()` function does not change
 those helpers. This proves source applicability only. Fresh hostname/TLS
 acceptance, native listener recovery and current DNS behavior remain unresolved.
 
-The existing mock dispatches 431 command paths. The embedded service now has a
-primary route for every one of the 429 non-obsolete paths, but that is **not**
+The existing mock dispatches 434 command paths. The embedded service now has a
+primary route for every one of the 432 non-obsolete paths, but that is **not**
 evidence that every valid selector is physical or native-equivalent. `CMQTT
 CAPABILITIES` returns `full_cgate_compatibility: false`; unsupported forms inside
-an otherwise routed path fail explicitly before I/O. The enumerable primary
-routing tracker is the executable capability matrix in
-`cbus-cgate::capability_matrix` (pinned by `rust/cbus-cgate/tests/capability_matrix.rs`): 230
-physical, 199 local/session, no blanket fail-closed 502 paths, and 2 obsolete
+an otherwise routed path fail explicitly before I/O. The executable matrix in
+`cbus-cgate::capability_matrix` (checked by `rust/cbus-cgate/tests/capability_matrix.rs`) counts 232
+physical, 200 local/session, no blanket fail-closed 502 paths, and 2 obsolete
 400 paths over the
-431 inventoried paths, plus a separately asserted 11-row supplement for
+434 inventoried paths, plus a separately asserted 11-row supplement for
 non-inventoried service commands. Full replacement still requires:
 
 - DALI has no whole-path gap: all 60 specialized leaves now dispatch as 41
@@ -1194,8 +1279,9 @@ non-inventoried service commands. Full replacement still requires:
   the database Group OID when one exists. Both forms, including source 255,
   concatenated SALs, application 48 and a database Group, are replayed from
   the owned capture `rust/testdata/fixtures/native_cgate_lighting_events.json`.
-  Remaining differences: cmqttd keeps a zero source byte unattributed (native
-  prints `sourceunit=0`), does not report inbound TERMINATERAMP (native prints
+  A zero source byte updates the level cache and appears as `sourceunit=0`
+  on both channels. The original capture labels this case as a historical
+  difference. cmqttd still omits inbound TERMINATERAMP (native prints
   an interpolated `#level=`), rejects a point-to-multipoint row with a nonzero
   routing byte that native accepts, and keeps its untimed
   `#e# lighting ADDRESS VERB LEVEL` row, without the native PCI source unit and
@@ -1487,7 +1573,7 @@ that every cited effect test exists. Regenerate with
 | `accept-connections-from` | live | oG.java:53 (read per accepted connection); native_cgate_config_connection_admission.json; native_cgate_config_hostname_tls_admission.json | service.rs Service::accepts_command_peer; cmqttd/tests/system_cgate_config_admission.rs::config_admission_changes_new_sessions_and_preserves_mqtt_pci | Native INFO says restart, but captured SET/LOAD effects on new command connections are immediate. |
 | `access-control-file` | live | u.java:107,359 (read per default ACCESS LOAD/SAVE); native_cgate_access.json | service.rs access_snapshot_name; cbus-cgate/src/service/tests.rs::config_access_control_file_selects_default_access_snapshot_immediately | The name selects a bounded cmqttd-json snapshot, never a host file under config-path. |
 | `allow-fast-start` | not_applicable | CBusBaseNetwork.java:555 |  | Database fast-start on network open is not modeled. |
-| `allow-recall-write` | not_applicable | nx.java:376 (CI SET); nN.java:25 (STORE), read per command |  | cmqttd does not implement the native STORE and CI commands this gates. |
+| `allow-recall-write` | live | nx.java:376 (CI SET); nN.java:25 (STORE), read per command | service.rs Service::recall_write_enabled; cbus-cgate/src/service/tests.rs::native_write_policy | Both raw write paths consult this setting before PCI traffic. |
 | `allow-v3-pci` | secure_deviation | CBusPCILocal.java:29,38; CBus2PCILocalable.java:23,29 |  | Native network driver setting; cmqttd's PCI/CNI transport uses its own fixed policy and does not read it. |
 | `application.catalog.directory` | external | R.java:42 |  | cmqttd reads unit specifications and catalogues from the --cgate-unitspec deployment directory; CONFIG does not relocate it. |
 | `application.catalog.filename` | external | R.java:40 |  | cmqttd reads unit specifications and catalogues from the --cgate-unitspec deployment directory; CONFIG does not relocate it. |

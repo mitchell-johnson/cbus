@@ -7,9 +7,7 @@ fails closed: the command is never retried and the receipt reports the
 unmodeled reply. No handler claims a physical effect; the server-side
 acceptance is the only claim a successful receipt makes.
 
-The transport completes a reply only on a 1xx..6xx status row. Toolkit's own
-parser additionally reads 7xx/8xx/9xx rows; when one of those arrives here the
-typed receipt says so instead of pretending the row was classified.
+The transport also accepts the two legacy unit ID refusal codes.
 """
 from __future__ import annotations
 
@@ -50,8 +48,6 @@ DO_TEXT_ERROR_FRAGMENTS = (
 PORT_PROBE_TEXT_ERROR_FRAGMENTS = ("PC interface not detected",)
 PORT_PROBE_ERROR_CODES = (431, 432, 408)
 
-# Recovered ID error statuses (issue #161); 401 arrives as a status code and
-# 821/827 arrive as rows without a 1xx..6xx status (see module docstring).
 ID_ERROR_CODES = (827, 821)
 
 
@@ -132,14 +128,18 @@ def apiver(client):
         _refused(operation, command, error.response, fragments=("Syntax Error",))
     except RuntimeError as error:
         _transport_refusal(operation, command, error)
-    final = response.final
-    body = final.split(" ", 1)[1] if final.startswith("138 ") else None
-    if body is not None and re.fullmatch(r"[A-Za-z0-9_]+=[0-9]+(\.[0-9]+)*", body):
-        return {"operation": operation, "command": command, "sent": True,
-                "accepted": True, "cgate_accepted": True,
-                "protocol_reply": body, "automatic_replay": False,
-                "device_effects_verified": False}
-    _unmodeled(operation, command, final)
+    versions = {}
+    for row in response.lines:
+        match = re.fullmatch(r"138[- ]([A-Za-z0-9_-]+)=([0-9]+(?:\.[0-9]+)+)", row)
+        if not match or match[1] in versions:
+            _unmodeled(operation, command, row)
+        versions[match[1]] = match[2]
+    if not versions or response.status != 138:
+        _unmodeled(operation, command, response.final)
+    return {"operation": operation, "command": command, "sent": True,
+            "accepted": True, "cgate_accepted": True, "versions": versions,
+            "protocol_reply": response.final[4:], "automatic_replay": False,
+            "device_effects_verified": False}
 
 
 def shutdown(client):
@@ -326,7 +326,7 @@ def label_kfiget(client, address, group):
     """Toolkit `label kfiget <net>/<app> <group>` (issue #162).
 
     The recovered KFIGet class reads ``300-kfi...`` continuation rows and a
-    ``300 kfi...`` final row; anything else fails closed. The argument layout
+    ``300 kfi8`` final row; anything else fails closed. The argument layout
     is one of the recovery's low-confidence items and stays documented as such.
     """
     if isinstance(group, bool) or not isinstance(group, int) or not 0 <= group <= 255:
@@ -340,11 +340,8 @@ def label_kfiget(client, address, group):
     except RuntimeError as error:
         _transport_refusal(operation, command, error)
     rows = list(response.lines)
-    if rows and all(
-        (row.startswith("300-kfi") if row.startswith("300-")
-         else row.startswith("300 kfi"))
-        for row in rows
-    ) and not response.final.startswith("300-"):
+    if (rows and re.fullmatch(r"300 kfi8(?:=[0-9]+)?", response.final)
+            and all(re.match(r"300-kfi[1-7](?:[ =]|$)", row) for row in rows[:-1])):
         return {"operation": operation, "command": command, "sent": True,
                 "cgate_accepted": True, "rows": rows,
                 "response": response.final, "automatic_replay": False,
@@ -670,11 +667,7 @@ def _do_result(client, operation, command, error_provenance=None,
 def unit_id(client, address, attribute):
     """Toolkit's `ID <addr> type|version` (issues #161 and #162).
 
-    Exactly one 1xx..6xx row is accepted, and only ``300 type=`` or
-    ``300 version=``. The recovered 401 classifies as a server refusal;
-    821/827 arrive as rows without a 1xx..6xx status, so with this transport
-    they cannot be matched individually and the class's own recorded
-    fallthrough is used instead of one of those codes.
+    Only a single 300 row with the requested attribute is accepted.
     """
     if attribute not in ("type", "version"):
         raise ValueError("Attribute must be type or version")
@@ -684,11 +677,8 @@ def unit_id(client, address, attribute):
         response = client.command(command)
     except CGateError as error:
         _refused(operation, command, error.response,
-                 fragments=("Bad object or device ID",))
+                 codes=ID_ERROR_CODES, fragments=("Bad object or device ID", "521 Unit unavailable"))
     except RuntimeError as error:
-        # Toolkit's ID class reads 7xx/8xx/9xx rows (821/827 are recorded
-        # errors); this transport cannot complete those rows, so the class's
-        # recorded fallthrough is used without claiming a fragment match.
         _transport_refusal(operation, command, error,
                            statusless_fallthrough="Could not read unit ID (reply without a 1xx..6xx status row)")
     rows = list(response.lines)
@@ -794,3 +784,57 @@ def transform_migrate_sql(client, name):
     receipt["native_upgrade_flow_detected"] = (
         "dbversion" in response.final or "schemaversion" in response.final)
     return receipt
+
+
+def project_lifecycle(client, args):
+    """Toolkit project variants outside the legacy transform command surface."""
+    if args.remote_action == "directory":
+        return client.command("PROJECT DIR ALL")
+    name = _project(args.name)
+    if args.remote_action == "stop":
+        command = f"PROJECT STOP {name}"
+    elif args.remote_action == "close":
+        suffix = " /force" if args.force else " /strict" if args.strict else ""
+        command = f"PROJECT CLOSE {name}{suffix}"
+    elif args.remote_action == "load":
+        command = f"PROJECT LOAD {name}"
+        if args.upgrade_backup is not None and _project(args.upgrade_backup).upper() == name.upper():
+            raise ValueError("Upgrade backup must be a different project")
+    else:
+        raise ValueError("Unknown project lifecycle command")
+    try:
+        reply = client.command(command)
+    except CGateError as error:
+        if args.remote_action != "load" or error.response.status != 408:
+            raise
+        text = error.response.final.lower()
+        if len(error.response.lines) != 1 or not text.startswith("408 operation failed: project load failed "):
+            raise
+        versions = [v for v in ("dbversion", "schemaversion") if v in text]
+        if len(versions) != 1:
+            raise
+        if not args.upgrade_backup:
+            raise NativeCommandError(
+                f"{error}. Supply --upgrade-backup PROJECT to back up and upgrade",
+                {"upgrade_required": versions[0], "automatic_replay": False}) from None
+        return _upgrade_project(client, name, args.upgrade_backup, versions[0])
+    if reply.status != 200:
+        _unmodeled("project-" + args.remote_action, command, reply.final)
+    return reply
+
+
+def _upgrade_project(client, name, backup, version):
+    """Stop on any uncertain outcome. Never repeat LOAD or a transform."""
+    copy = f"PROJECT COPY {name} {backup}"
+    result = client.command(copy)
+    if len(result.lines) != 1 or not re.fullmatch(r"200 OK[.]?", result.final, re.I):
+        _unmodeled("project-copy", copy, result.final)
+    verb = "PROJECT" if version == "dbversion" else "MIGRATE_SQL"
+    command = f"TRANSFORM {verb} {name}"
+    reply = client.command(command)
+    problem = _transform_reply_problem(reply)
+    if reply.status != 200 or problem is not None:
+        _unmodeled("project-upgrade", command, problem or reply.final)
+    return {"operation": "project-upgrade", "project": name, "backup_project": backup,
+            "command": command, "response": reply.final, "automatic_replay": False,
+            "load_verified": False}

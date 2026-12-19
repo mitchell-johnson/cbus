@@ -116,7 +116,19 @@ fn non_loopback_ipv4() -> std::net::IpAddr {
         .unwrap()
         .into_iter()
         .map(|interface| interface.ip())
-        .find(|address| address.is_ipv4() && !address.is_loopback() && !address.is_unspecified())
+        .filter(|address| address.is_ipv4() && !address.is_loopback() && !address.is_unspecified())
+        // A VPN or inactive adapter may be listed but have no host route.
+        // Only accept an address that reaches our own ephemeral listener.
+        .find(|ip| {
+            let Ok(probe) = std::net::TcpListener::bind((*ip, 0)) else {
+                return false;
+            };
+            std::net::TcpStream::connect_timeout(
+                &probe.local_addr().unwrap(),
+                std::time::Duration::from_millis(500),
+            )
+            .is_ok()
+        })
         .expect("system test requires one non-loopback IPv4 address")
 }
 
@@ -783,4 +795,54 @@ async fn native_media_role_floors_deny_before_bus_io() {
     assert!(sys.daemon.is_running());
     drop(sys);
     std::fs::remove_file(state).unwrap();
+}
+
+#[tokio::test]
+async fn restart_requires_login_and_same_connection_then_exits_with_supervisor_code() {
+    let state = cbus_test_support::proc::temp_path("cgate-restart.json");
+    let token = cbus_test_support::proc::temp_path("cgate-restart.token");
+    std::fs::write(&token, format!("{TOKEN}\n")).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&token, std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    let mut sys = start_with(options(&state, &token)).await;
+    wait_started(&sys).await;
+    let (mut reader, mut writer) = connect(&sys).await;
+    assert_eq!(
+        command(&mut reader, &mut writer, "a", "RESTART").await,
+        ["420 LOGIN required"]
+    );
+    assert_eq!(
+        command(&mut reader, &mut writer, "b", &format!("LOGIN {TOKEN}")).await,
+        ["200 OK"]
+    );
+    assert_eq!(
+        command(&mut reader, &mut writer, "c", "RESTART").await,
+        ["600 Critical operation. Type CONFIRM to continue."]
+    );
+    let (mut other, mut out) = connect(&sys).await;
+    assert_eq!(
+        command(&mut other, &mut out, "d", &format!("LOGIN {TOKEN}")).await,
+        ["200 OK"]
+    );
+    assert_eq!(
+        command(&mut other, &mut out, "e", "CONFIRM").await,
+        ["400 Syntax Error."]
+    );
+    assert_eq!(
+        command(&mut reader, &mut writer, "f", "CONFIRM").await,
+        ["205 Restart confirmed."]
+    );
+    assert_eq!(
+        sys.daemon
+            .wait_exit(std::time::Duration::from_secs(8))
+            .await
+            .unwrap()
+            .code(),
+        Some(126)
+    );
+    std::fs::remove_file(token).unwrap();
+    std::fs::remove_file(state).ok();
 }

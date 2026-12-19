@@ -6652,6 +6652,23 @@ fn toolkit_login_id_and_qsync_match_native_reply_lines() {
         "521 Unit unavailable: Identify failed."
     );
     assert_eq!(s.handle("[10] NET OPEN //TEST/254").status, 200);
+    assert_eq!(
+        s.handle("[i] ID //TEST/254/p/20 summary").final_text,
+        "300 p/254/20 summary=[not available]"
+    );
+    assert_eq!(s.handle("[m] ID //TEST/254/p/20 man").status, 521);
+    assert_eq!(
+        s.handle("[m] DBSETSAFE //TEST/254/p/20/Manufacturer CLIPSAL")
+            .status,
+        200
+    );
+    for alias in ["MAN", "0", "manufacturer"] {
+        assert_eq!(
+            s.handle(&format!("[m] ID //TEST/254/p/20 {alias}"))
+                .final_text,
+            "300 p/254/20 manufacturer=CLIPSAL"
+        );
+    }
     let id = s.handle("[11] ID //TEST/254/p/20 type");
     assert!(id.lines.is_empty());
     assert_eq!(

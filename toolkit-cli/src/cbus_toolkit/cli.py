@@ -1584,7 +1584,7 @@ def build_parser():
     cgate.set_defaults(cgate_timeout_explicit=False)
     cgate.add_argument("--timeout", type=_positive, default=10.0,
                        action=_ExplicitCGateTimeout,
-                       help="Per-command timeout in seconds (default: 10; 300 for network eDLT and serial refresh scans)")
+                       help="Per-command timeout in seconds (overrides Toolkit command and progress timeouts)")
     cgate.add_argument("--tls", action="store_true")
     cgate.add_argument("--ca", type=Path)
     cgate.add_argument("--cert", type=Path)
@@ -1942,6 +1942,13 @@ def build_parser():
             p.add_argument("other", help="New project name, or server-side archive path")
     # Toolkit's ProjectStart lifecycle stays outside the recorded pinned parser
     # loop (tests/project_legacy_transform_receipt_source.py).
+    prop.add_parser("stop", help="Stop a loaded project").add_argument("name")
+    close_mode = prop.choices["close"].add_mutually_exclusive_group()
+    close_mode.add_argument("--force", action="store_true")
+    close_mode.add_argument("--strict", action="store_true")
+    prop.choices["load"].add_argument(
+        "--upgrade-backup", metavar="PROJECT",
+        help="On a version refusal, copy to this new project before upgrading the original")
     p_start = prop.add_parser("start", help="Run Toolkit's recovered ProjectStart lifecycle")
     p_start.add_argument("name")
     # TRANSFORM MIGRATE_SQL shares transform's recovered reply family (issue #160)
@@ -3117,6 +3124,7 @@ def _cgate(args):
                      timeout=timeout, ssl_context=context, **connection_limits) as client:
         try:
             client.cgate_timeout_explicit = bool(getattr(args, "cgate_timeout_explicit", False))
+            client.toolkit_timeouts = args.action not in ("exec", "run", "events")
         except AttributeError:
             pass
         if args.action == "apiver":
@@ -3248,6 +3256,9 @@ def _cgate(args):
                     or not response.final.startswith("200 OK")):
                 raise RuntimeError("C-Gate did not accept the label command: " + response.final)
             return {"queued": True, "device_verified": False, "response": response}, 0
+        if args.action == "project" and args.remote_action in ("directory", "stop", "close", "load"):
+            from .native_commands import project_lifecycle
+            return project_lifecycle(client, args), 0
         if args.action == "project" and args.remote_action == "start":
             from .native import start_project
             return start_project(client, args.name), 0

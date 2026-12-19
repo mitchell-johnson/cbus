@@ -3214,6 +3214,64 @@ impl PciClient {
                 "parameter recall requires 1..255 bytes",
             ));
         }
+        self.unit_byte_read(
+            unit,
+            Cal::Recall {
+                param: parameter,
+                count,
+            },
+            parameter,
+            length,
+            route,
+        )
+        .await
+    }
+
+    /// Read one native GETSTATUS range using the same correlated reply as RECALL.
+    pub async fn unit_status_bytes(
+        &self,
+        bridges: &[u8],
+        unit: u8,
+        param: u8,
+        count: u8,
+    ) -> Result<Vec<u8>> {
+        if !(1..=16).contains(&count) || param.checked_add(count - 1).is_none() {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                "invalid status byte range",
+            ));
+        }
+        let route = if !bridges.is_empty() {
+            validate_bridge_route(bridges)?;
+            ProgrammingRoute::Routed(bridges)
+        } else if self.command_checksum() {
+            ProgrammingRoute::DirectChecksummed
+        } else {
+            ProgrammingRoute::DirectUnchecksummed
+        };
+        self.unit_byte_read(
+            unit,
+            Cal::GetStatus { param, count },
+            param,
+            usize::from(count),
+            route,
+        )
+        .await
+    }
+
+    async fn unit_byte_read(
+        &self,
+        unit: u8,
+        request: Cal,
+        parameter: u8,
+        length: usize,
+        route: ProgrammingRoute<'_>,
+    ) -> Result<Vec<u8>> {
+        let operation = if matches!(&request, Cal::GetStatus { .. }) {
+            "status read"
+        } else {
+            "parameter recall"
+        };
         let _lane = self.programming_lane.lock().await;
         if self.programming_fault.load(Ordering::Acquire) {
             return Err(Error::other(
@@ -3225,23 +3283,13 @@ impl PciClient {
             complete: false,
         };
         let result = self
-            .programming_exchange(
-                unit,
-                Cal::Recall {
-                    param: parameter,
-                    count,
-                },
-                parameter,
-                length,
-                None,
-                route,
-            )
+            .programming_exchange(unit, request, parameter, length, None, route)
             .await
             .map_err(|error| {
                 programming_context(
                     error,
                     format_args!(
-                        "parameter recall unit {unit} parameter 0x{parameter:02X} \
+                        "{operation} unit {unit} parameter 0x{parameter:02X} \
                          block 0 offset 0 length {length}"
                     ),
                 )
@@ -4314,6 +4362,59 @@ impl PciClient {
             ProgrammingRoute::Routed(bridges),
         )
         .await
+    }
+
+    /// Native STORE (ct.java) uses the address as both parameter and tag.
+    /// Only the correlated ACK completes this single, never-replayed operation.
+    pub async fn store_native(
+        &self,
+        bridges: &[u8],
+        unit: u8,
+        parameter: u8,
+        data: &[u8],
+    ) -> Result<()> {
+        if !(1..=8).contains(&data.len()) || usize::from(parameter) + data.len() > 256 {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                "invalid native STORE range",
+            ));
+        }
+        let route = if bridges.is_empty() {
+            ProgrammingRoute::DirectUnchecksummed
+        } else {
+            validate_bridge_route(bridges)?;
+            ProgrammingRoute::Routed(bridges)
+        };
+        let _lane = self.programming_lane.lock().await;
+        if self.programming_fault.load(Ordering::Acquire) {
+            return Err(Error::other(
+                "programming stream needs reconnect after an incomplete transaction",
+            ));
+        }
+        let mut transaction = Transaction {
+            client: self,
+            complete: false,
+        };
+        let mut tagged = vec![parameter];
+        tagged.extend_from_slice(data);
+        let result = self
+            .programming_exchange(
+                unit,
+                Cal::Write {
+                    parameter,
+                    data: tagged,
+                },
+                parameter,
+                0,
+                Some(parameter),
+                route,
+            )
+            .await;
+        transaction.complete = result.is_ok()
+            || result
+                .as_ref()
+                .is_err_and(|e| e.to_string() == "unit rejected programming selector");
+        result.map(|_| ())
     }
 
     async fn store_parameter_verified_inner(

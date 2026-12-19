@@ -116,7 +116,7 @@ pub(crate) const CONFIG_DISPOSITIONS: &[ConfigDispositionEntry] = &[
     effect("accept-connections-from", Live, "oG.java:53 (read per accepted connection); native_cgate_config_connection_admission.json; native_cgate_config_hostname_tls_admission.json", "service.rs Service::accepts_command_peer", &["cmqttd/tests/system_cgate_config_admission.rs::config_admission_changes_new_sessions_and_preserves_mqtt_pci"], "Native INFO says restart, but captured SET/LOAD effects on new command connections are immediate."),
     effect("access-control-file", Live, "u.java:107,359 (read per default ACCESS LOAD/SAVE); native_cgate_access.json", "service.rs access_snapshot_name", &["cbus-cgate/src/service/tests.rs::config_access_control_file_selects_default_access_snapshot_immediately"], "The name selects a bounded cmqttd-json snapshot, never a host file under config-path."),
     row("allow-fast-start", NotApplicable, "CBusBaseNetwork.java:555", "Database fast-start on network open is not modeled."),
-    row("allow-recall-write", NotApplicable, "nx.java:376 (CI SET); nN.java:25 (STORE), read per command", "cmqttd does not implement the native STORE and CI commands this gates."),
+    effect("allow-recall-write", Live, "nx.java:376 (CI SET); nN.java:25 (STORE), read per command", "service.rs Service::recall_write_enabled", &["cbus-cgate/src/service/tests.rs::native_write_policy"], "Both raw write paths consult this setting before PCI traffic."),
     row("allow-v3-pci", SecureDeviation, "CBusPCILocal.java:29,38; CBus2PCILocalable.java:23,29", NET),
     row("application.catalog.directory", External, "R.java:42", UNITSPEC),
     row("application.catalog.filename", External, "R.java:40", UNITSPEC),

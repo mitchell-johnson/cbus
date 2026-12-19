@@ -1,6 +1,6 @@
 //! Common Application Language messages and stream decoding.
 
-use crate::common::{CAL_EXTENDED_STATUS, CAL_IDENTIFY, CAL_RECALL, CAL_REPLY};
+use crate::common::{CAL_EXTENDED_STATUS, CAL_GET_STATUS, CAL_IDENTIFY, CAL_RECALL, CAL_REPLY};
 use crate::report::StatusReport;
 use crate::DecodeError;
 
@@ -98,6 +98,13 @@ pub enum Cal {
     Identify {
         /// Attribute number to identify.
         attribute: u8,
+    },
+    /// Read volatile unit status bytes (GETSTATUS, distinct from RECALL).
+    GetStatus {
+        /// First status byte.
+        param: u8,
+        /// Number of bytes requested.
+        count: u8,
     },
     /// Recall a parameter block from a unit.
     Recall {
@@ -198,6 +205,7 @@ impl Cal {
             }
             Cal::SetPage { page } => vec![0x39, *page],
             Cal::Identify { attribute } => vec![CAL_IDENTIFY, *attribute],
+            Cal::GetStatus { param, count } => vec![CAL_GET_STATUS, *param, *count],
             Cal::Recall { param, count } => vec![CAL_RECALL, *param, *count],
             Cal::PagedRecall { page, param, count } => vec![0x1b, *page, *param, *count],
             Cal::Reply { parameter, data } => {
@@ -369,6 +377,17 @@ impl Cal {
                 .get(1)
                 .ok_or_else(|| DecodeError::new("truncated identify CAL"))?;
             Ok((Cal::Identify { attribute }, 2))
+        } else if cmd == CAL_GET_STATUS {
+            let [_, param, count, ..] = data else {
+                return Err(DecodeError::new("truncated get status CAL"));
+            };
+            Ok((
+                Cal::GetStatus {
+                    param: *param,
+                    count: *count,
+                },
+                3,
+            ))
         } else if cmd == CAL_RECALL {
             let param = *data
                 .get(1)
@@ -474,6 +493,13 @@ mod tests {
             .encode(),
             vec![0x1a, 0xfa, 0x2c]
         );
+        let status = Cal::GetStatus {
+            param: 0x20,
+            count: 16,
+        };
+        assert_eq!(status.encode(), [0x2a, 0x20, 16]);
+        assert_eq!(Cal::decode_one(&status.encode()).unwrap(), (status, 3));
+        assert!(Cal::decode_one(&[0x2a, 0]).is_err());
         let (c, n) = Cal::decode_one(&[0x21, 0x02, 0xff]).unwrap();
         assert_eq!(c, Cal::Identify { attribute: 2 });
         assert_eq!(n, 2);

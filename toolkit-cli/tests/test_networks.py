@@ -201,7 +201,7 @@ class NetworksTests(unittest.TestCase):
 
     def test_commissioning_reply_checks_return_parsed_receipts(self):
         client = Capture(replies={
-            "NET SYNC //TEST/254 fast": _response(
+            "NET SYNC //TEST/254 fast 2": _response(
                 "120-Net Sync: started at Mon Sep 14 12:53:57 UTC 2026",
                 "120-Net Sync: DUPLICATE units at: 4",
                 "120-Net Sync: Unit error count: 1",
@@ -264,9 +264,13 @@ class NetworksTests(unittest.TestCase):
                         ("408 Operation failed: " + fragment,),
                         "408 Operation failed: " + fragment, 408),
                 })
-                with self.assertRaises(Exception) as caught:
-                    NativeNetworks(client).sync_new("//TEST/254", 4)
-                details = caught.exception.details
+                if disposition == "finish":
+                    details = NativeNetworks(client).sync_new("//TEST/254", 4)
+                    self.assertTrue(details["no_change"])
+                else:
+                    with self.assertRaises(Exception) as caught:
+                        NativeNetworks(client).sync_new("//TEST/254", 4)
+                    details = caught.exception.details
                 self.assertEqual(details["reply_classification"], "recorded")
                 self.assertEqual(details["toolkit_reply_disposition"], disposition)
                 self.assertEqual(client.commands, ["NET SYNCNEW //TEST/254 4"])
@@ -289,7 +293,7 @@ class NetworksTests(unittest.TestCase):
 
     def test_commissioning_unmodeled_replies_fail_closed_without_replay(self):
         cases = (
-            ("sync", "NET SYNC //TEST/254", lambda n: n.synchronize("//TEST/254")),
+            ("sync", "NET SYNC //TEST/254 2", lambda n: n.synchronize("//TEST/254")),
             ("sync-new", "NET SYNCNEW //TEST/254", lambda n: n.sync_new("//TEST/254")),
             ("pingu", "NET PINGU //TEST/254", lambda n: n.discover("//TEST/254")),
             ("checkunit", "NET CHECKUNIT //TEST/254 *", lambda n: n.check_units("//TEST/254")),

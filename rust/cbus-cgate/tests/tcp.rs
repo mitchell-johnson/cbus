@@ -981,3 +981,23 @@ fn tcp_native_event_selector_prefixes_partial_errors_and_quit_tail() {
     let mut eof = String::new();
     assert_eq!(session.reader.read_line(&mut eof).unwrap(), 0);
 }
+
+#[test]
+fn power_confirmation_belongs_to_the_immediately_preceding_command_on_one_connection() {
+    let mock = Mock::spawn();
+    let mut first = mock.connect();
+    let mut second = mock.connect();
+    first.greeting();
+    second.greeting();
+    for (verb, code) in [("SHUTDOWN", 206), ("RESTART", 205)] {
+        assert_eq!(first.command(verb).status, 600);
+        assert_eq!(second.command("CONFIRM").status, 400);
+        assert_eq!(first.command("CONFIRM").status, code);
+        assert_eq!(first.command("CONFIRM").status, 400);
+        for intervening in ["NOOP", "EVENT", "SESSION_ID"] {
+            assert_eq!(first.command(verb).status, 600);
+            first.command(intervening);
+            assert_eq!(first.command("CONFIRM").status, 400);
+        }
+    }
+}

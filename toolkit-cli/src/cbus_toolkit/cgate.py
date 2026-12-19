@@ -18,10 +18,24 @@ from collections import deque
 from dataclasses import dataclass
 
 
+_ID_REFUSAL = re.compile(r"^(821|827)( )(.*)$")
 _STATUS = re.compile(r"^([1-6][0-9]{2})([- ])(.*)$")
 _TAG = re.compile(r"^\[([^]\r\n]+)\] ?(.*)$")
 _EVENT = re.compile(r"^(?:#[esc]#(?: |$)|[0-9]{8}-[0-9]{6}(?:\.[0-9]{3})? [789][0-9]{2} )")
 _OVERFLOW = "###!!!Event buffer overflow. Events have been missed.!!!###"
+
+
+# Delphi command timeouts in seconds. Raw calls and explicit operator
+# deadlines retain the original fixed budget.
+_TOOLKIT_TIMEOUTS = {
+    "NET SYNC": 65, "NET UNRAVEL": 45, "NET UNRAVELUNIT": 360,
+    "PROJECT SAVE": 15, "PROJECT REPAIR": 120, "PROJECT STOP": 180,
+    "TRANSFORM PROJECT": 120, "TRANSFORM MIGRATE_SQL": 120,
+    "DBGETXML": 3600, "DBADD": 18, "DBSET": 28, "ID": 25,
+    "FILE DOWNLOAD": 30,
+}
+_PROGRESS_COMMANDS = {"NET SYNC", "NET SYNCNEW", "NET CLOCKS", "NET UNRAVEL",
+                      "PP LOAD", "PP SAVE", "PP SAVE_TO_SOURCE"}
 
 
 def _validated_timeout(timeout: float) -> float:
@@ -85,6 +99,7 @@ class CGateClient:
                 raise ValueError("C-Gate limits must be positive integers")
         self.host, self.port, self.timeout = host, port, float(timeout)
         self.cgate_timeout_explicit = False
+        self.toolkit_timeouts = False
         self.ssl_context = ssl_context
         self.max_line_bytes, self.max_response_bytes = max_line_bytes, max_response_bytes
         self.max_response_lines, self.max_events = max_response_lines, max_events
@@ -259,6 +274,13 @@ class CGateClient:
         except UnicodeEncodeError:
             raise ValueError("C-Gate command contains invalid Unicode") from None
         sensitive = command.split(None, 1)[0].upper() == "LOGIN"
+        refresh_progress = False
+        if self.toolkit_timeouts and not self.cgate_timeout_explicit and timeout is None:
+            words = command.upper().split(None, 2)
+            key = " ".join(words[:2])
+            budget = _TOOLKIT_TIMEOUTS.get(key, _TOOLKIT_TIMEOUTS.get(words[0], 0))
+            effective_timeout = max(effective_timeout, budget)
+            refresh_progress = key in _PROGRESS_COMMANDS
         with self._lock:
             if not self.connected:
                 raise RuntimeError("C-Gate is not connected; call connect() explicitly")
@@ -286,6 +308,8 @@ class CGateClient:
                     if size > self.max_response_bytes or len(lines) >= self.max_response_lines:
                         raise RuntimeError("C-Gate response exceeded configured limit")
                     status = _STATUS.match(payload)
+                    if status is None and command.split(None, 1)[0].upper() == "ID":
+                        status = _ID_REFUSAL.match(payload)
                     if status is None and not lines:
                         raise RuntimeError("C-Gate reply did not begin with a status code")
                     # Native DBGETXML emits tagged XML payload lines between its
@@ -293,6 +317,8 @@ class CGateClient:
                     if sensitive:
                         payload = (payload[:4] if status else "") + "[redacted]"
                     lines.append(payload)
+                    if refresh_progress and payload.startswith("120-"):
+                        deadline = time.monotonic() + effective_timeout
                     if status is not None and status[2] == " ":
                         response = CGateResponse(tuple(lines), payload, int(status[1]))
                         break
@@ -311,7 +337,7 @@ class CGateClient:
                 # A late response must never satisfy another command.
                 self._close_preserving(exc)
                 raise
-            if 400 <= response.status < 600:
+            if 400 <= response.status < 600 or response.status in (821, 827):
                 error = CGateError(response)
                 if error.repository_commit_uncertain:
                     # Stop automatic cleanup/inverse writes on this client.

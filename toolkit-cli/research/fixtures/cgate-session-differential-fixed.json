@@ -16,13 +16,13 @@
   },
   "vendor_jar_sha256": "3ec483945102b1355e06163e3ec964797629eb1c5aa50a525f859e5f14ced630",
   "rust_artifact": {
-    "path": "/Volumes/external/cbus-toolkit-storage-20260915-v2/rust-target/debug/cgate-mock",
-    "sha256": "919b8c0cbbd410723bc345a34e3ba6d17f706d92e4458d1ee5295c9b38628f3b",
+    "path": "/Users/mitchell/.local/share/opencode/worktree/da1ab5/cli-parity-main/rust/target/debug/cgate-mock",
+    "sha256": "19604160df88c74be652a4797a9703c68a48fb05e1b8ac532a0aa580a45badef",
     "provenance": "current-build"
   },
   "product": "cgate-mock",
   "source_fingerprint": {
-    "docs/cmqttd-cgate.md": "3ff4074924c5bb4156e72a0da857a57d509ee55e3dd7223c898c8af0e7e833e3",
+    "docs/cmqttd-cgate.md": "e28206d98dd2353e14612a60eb4b940d1038ec9b8bcd885f3147f982ecbb623e",
     "rust/Cargo.lock": "c137cde220381baa85eb156702e7bad75c3793410d9ce2e67cef6bf7f289aea0",
     "rust/Cargo.toml": "94a27eaadadeb233c09fb3fb65980d26cbfdb13df8f69c4573e5244f904c8e99",
     "rust/cbus-cgate/Cargo.toml": "8c41eff6ed4981efdb5af9dc83244b88f856121e5bd5b3bea5f4ad90c8a5fb33",
@@ -36,21 +36,23 @@
     "rust/cbus-cgate/research/native_remaining_authorization_probe.py": "3fbb0d1e868234e6cafdbdb2499b3d548402b2fab5fbb630acaf56a79ab33d14",
     "rust/cbus-cgate/research/native_unprobed_authorization_probe.py": "f3280d678522cea08a95df41b61d7035f5dddde7e1430dd1fe58f5e1017a73c8",
     "rust/cbus-cgate/src/access.rs": "d6e06d790800f524a06b43bfd7edbb54ce6e5fec6553f34e52737dd96848b778",
+    "rust/cbus-cgate/src/apiver.json": "fc7b9da849d410e49db606c57c94f6d8ce9877ea29e04b6aa18d6ba87e8021ba",
     "rust/cbus-cgate/src/application_copy.rs": "ce01719b27d2aa4b1b0c5c8fc72ec3be52ef9d360a13fee9be2d9b0aaeacacef",
     "rust/cbus-cgate/src/application_set.rs": "60be4f55cb59cb0b78e6cf2978ea94a1807e2a28a961fcae6b963ed4ff24c674",
     "rust/cbus-cgate/src/application_set_tests.rs": "d4b6778ec710fc5cc7a635222b484d50b7824250c98fb688b57798021e653cdc",
     "rust/cbus-cgate/src/auth.rs": "a31698651805d0551c5ff42d3ff1b7de9dcaef3ef7ebba65b6d3f86a1684d21e",
-    "rust/cbus-cgate/src/capability_matrix.rs": "ed1878c124e3a9ffced580659664566da30f3d0977e00ec2d729afb54a89b3a7",
-    "rust/cbus-cgate/src/config/disposition.rs": "b8911bb7ef092fada078d60c0a91caaecf80d0ca879278645817b0aef6fde921",
+    "rust/cbus-cgate/src/capability_matrix.rs": "5d6ec980cf896cd87283bc618f2e1520dd58b1c4ce42f555935f18ec61b4f96c",
+    "rust/cbus-cgate/src/config/disposition.rs": "609a56a71a134dd41404d93085cb26536126aacd1d7aa3125633a2a586ed38cb",
     "rust/cbus-cgate/src/config.rs": "f3eb1013d1e95497d2e9607423072033fb40e28ecc0201f4143a72cc56c224a7",
     "rust/cbus-cgate/src/convertunit.rs": "c0a443fb68789655a0a5666d755f7ae2bbcdda294f77bc85cdb2c3c2dab653fa",
     "rust/cbus-cgate/src/dlt_profiles.json": "a301c9142b10a3f657b6cd35327e1b72d05d9547e654e08f5cbb1304a760ffb5",
     "rust/cbus-cgate/src/dlt_profiles.rs": "80f501361559e3a4fe05b9362886085262b33099065c2311e26f04ce2df7456a",
     "rust/cbus-cgate/src/etherlite.rs": "434bfa85e3455e97a2ac5990489a23b79dd6bdae3fb41a89adc423c2ffed0381",
     "rust/cbus-cgate/src/file.rs": "66301e2fdd1c3067d71f67cf321f4e554ba11a9cdbbfdf7c477ee4829687a244",
-    "rust/cbus-cgate/src/lib.rs": "dc72b4eaaba696f6e55c17395bf6bc8054e2ae95b18f01314fcfa50a2041ac06",
-    "rust/cbus-cgate/src/main.rs": "d779d68863b8b4533d47e1cf7b42387fc9c88666bf41297c0b3e358f0854a799",
-    "rust/cbus-cgate/src/manual.rs": "a4499cebcff3fe9f4498383582796bea213556cadf25a4a47e5e564e0e4a5b41",
+    "rust/cbus-cgate/src/help.json": "41f4fb2bb5843294805c8aa0347d635818d86c60dafbc6ddd2806e86c312a02f",
+    "rust/cbus-cgate/src/lib.rs": "7f30842243e11d48f6d7a52fad9fa91b8c68bff90b72ef43b8fa76f44e44c820",
+    "rust/cbus-cgate/src/main.rs": "c230a3a7295ea0d1ba0fa7b6804b1c79ffbc11ee9a70db2c20ac958b56479c55",
+    "rust/cbus-cgate/src/manual.rs": "7587c367e674b39401dc70b6289cf41a235b1bc156f02550f2a19ca9e5c048b7",
     "rust/cbus-cgate/src/mock_delivery.rs": "bff9e04be12189de046207f3fde661b33521736587985757b6c47a3bc78d738e",
     "rust/cbus-cgate/src/native_archive.rs": "7ce1bc1822ed021ae5969f375f6de7e9025c5ef8bb758946d964020ec0709c05",
     "rust/cbus-cgate/src/object_access.rs": "88ec1930e3de571ecf2713516e2deae147d8a5c5c97fb4b95f922bf823d51ec0",
@@ -71,6 +73,7 @@
     "rust/cbus-cgate/src/service/dali_proxy_lines.rs": "106852367da4ea1a2e74b46f15398380c18bc7c3b60c9ffb9816ffeba08443a9",
     "rust/cbus-cgate/src/service/dali_specialized.rs": "287ca68724b494b8a6a3fd31a4c85bcf0512b25110f701b59bd8318a113562c5",
     "rust/cbus-cgate/src/service/family_help.rs": "30d52480601dc2b32668508f8931fc2ea8469f9a6b74406b75ec8351718b5a76",
+    "rust/cbus-cgate/src/service/legacy.rs": "60fa6de508ad17e43ef3eb8d6dd5a7fc6f5609d550b4bb3a43e28984112cd859",
     "rust/cbus-cgate/src/service/move_journal.rs": "7f7550c0ec3d1ac497fb01ca7361034742aac26d567ee9f9200ccc24346d4c4f",
     "rust/cbus-cgate/src/service/net_lifecycle.rs": "2d6e6b601b944fef339144c8fce095d34dde04e5fe28928213958a093e157a1f",
     "rust/cbus-cgate/src/service/pp_patch.rs": "6a1dc32d0dd359b0c11268cf717275bddf6fac2652ad40b87cc7756c9fb05aa3",
@@ -84,16 +87,16 @@
     "rust/cbus-cgate/src/service/tests/repository_capacity.rs": "13e901cf7a5e4b6b13b9bf68a65cc3d824eec5b9ee789a2c903b4f1ff3a3059f",
     "rust/cbus-cgate/src/service/tests/repository_uncertainty.rs": "0b55c95a8421d4324ec0651dcdfc7e71477a4f085c8af0d8b714f1670d3ff120",
     "rust/cbus-cgate/src/service/tests/secondary_authorization.rs": "7182d1fb4ca22d01657e8557344b727a29eced49bf1a1760bdc143c267b79fbd",
-    "rust/cbus-cgate/src/service/tests.rs": "26bbb6573b5c67d664fda3a917867f1af4e6c73f1f969aa2ad81ffc4cec42c00",
+    "rust/cbus-cgate/src/service/tests.rs": "c7de7ce36d1f64ec62fc3b959ae1e27f65a055b82fbbfe2b759d73c4cf9457b5",
     "rust/cbus-cgate/src/service/transform.rs": "657e3e18804d6432fc02a225c1176ea0792aa47e47c978eb4b600e64f2440145",
     "rust/cbus-cgate/src/service/unravel_plan.rs": "963c84d8a1a310c74899a230b119aae344916725ac7c4fd70c4edefaf093ea6a",
-    "rust/cbus-cgate/src/service.rs": "d5845bda7dbbbf9e43263a239f7d0014bef2ab9e9807353ab3d4ffa799e9a7e4",
+    "rust/cbus-cgate/src/service.rs": "4d28f4d7ccc5dab7bf9a37e05e167f1bd39b9aadadcc93491bc8af4c0ed4ef5a",
     "rust/cbus-cgate/src/show.rs": "9e9b0aa36c826acd780f3c5f4f23c3b4c02ac097f76f22dc5daddcb074afdb0c",
     "rust/cbus-cgate/src/tag_network.rs": "4e49785d77b98d7b5335109ebd6a8cd22cfdf7ff158d708a5b1a642eb82f046b",
     "rust/cbus-cgate/src/unitspec.rs": "cff5a484bd15d2fc3c94d5b14a0075f10c3eca76a25d39fdd60f27e17276a539",
-    "rust/cbus-cgate/tests/tcp.rs": "8e824071e2701e5d1893dd3526e0d2033fbc865d2ce9c35326d2d89d7364830b",
+    "rust/cbus-cgate/tests/tcp.rs": "67e246636efb2893960132506793145a54515acf435a7783a2f5af4838414e17",
     "rust/cbus-protocol/Cargo.toml": "3bf12f109f534b9e2f7692cae2a9e768acce65a605a153006cc88102faeeb609",
-    "rust/cbus-protocol/src/cal.rs": "fcb0d9df59c0c0a9df2e47379c985124d4571fa9106b54a9355acbe7181c54c2",
+    "rust/cbus-protocol/src/cal.rs": "cbc906d977d47ee4f6505c1c3edb255a9c827f8c83810817c878298f77b6411a",
     "rust/cbus-protocol/src/cni_discovery.rs": "ba69cf4f1cc4f27650a4896067ef16f4732c27aff859ffa05494c3ecf4ada4fd",
     "rust/cbus-protocol/src/common.rs": "67c90acf93417a76e0b8852212bd03b1cf81787918dfe45ff5166f0ff4bb5e60",
     "rust/cbus-protocol/src/consts.rs": "df1d021425eb86eb51b5c6c1d6e57d5c21bea82258fb5ac954542a44cf1780b0",
@@ -101,7 +104,7 @@
     "rust/cbus-protocol/src/decode.rs": "cfbe4cf301e72a568959486f8dc93dba65a5bada933a05bb56eeb179d11eb286",
     "rust/cbus-protocol/src/edlt_sync_metadata.rs": "f208973db5ef138a84159ee350fc039319e8f62271c43fd4231aedbbd0481db1",
     "rust/cbus-protocol/src/edlt_widget_groups.rs": "a8bdaa5717fe2f98f6fe96195af4e72fa725241013d35e74e9eb09f25ef62489",
-    "rust/cbus-protocol/src/json.rs": "b81098cdfbcf76c09295377b6c6bc051ced7a1c4712f32418f0c749bb6093dd3",
+    "rust/cbus-protocol/src/json.rs": "cef6cfbd34a17821161160ff7b6652e5ff7829fe80d355358cceea3d732b2f55",
     "rust/cbus-protocol/src/kfi.rs": "d50fe64746488d1e90d444c2af2a1e9a114d02c0b41233ac501d85eb3f739ce3",
     "rust/cbus-protocol/src/label_clear.rs": "f46a0767ef13479d386f060a1b2bd3f970dfb29822f63613039ad99cafd3ab52",
     "rust/cbus-protocol/src/lib.rs": "3c06481c934802d190f1a29e860507dda3a7a805aa9940cb744b76e8ebb88a21",
@@ -140,13 +143,13 @@
     "rust/cbus-transport/src/journal.rs": "8043ac0cda5068252553430250d024e5e33541b1729a07e61be69868c8379a11",
     "rust/cbus-transport/src/lib.rs": "1aa6ba71e3a69d236136cf2e2c8271094aab477f32f6a2a9cc4ea3f29b7b1eca",
     "rust/cbus-transport/src/pci/mmi.rs": "89063d09c06ee1afceb44ba40de63484a308962f0a6cfd173dd52eca11885e24",
-    "rust/cbus-transport/src/pci/programming.rs": "0dc723ce4211faadfdad4abf837b8839b6b40d6fa4862c8ee92dc1da06b4f9cd",
+    "rust/cbus-transport/src/pci/programming.rs": "873358040fd9b851fd88989bd848db9804ce94c6d9037ff6f0fe5a3d6ccda52c",
     "rust/cbus-transport/src/pci/selected_serial_observation.rs": "3b64863416bd16c2fd2a018d7964fcfa783fac3f571a08ad02847560640cb591",
     "rust/cbus-transport/src/pci.rs": "fb814cbfe22e47d065de18c78e58da29752b3ef2666823a075f4a24dacf357b2",
     "rust/cbus-transport/src/plan.rs": "25db5dd036c6690aade528945bbe41c7f41e5893c00e128ef6fb64d0ad878b93",
     "rust/cbus-transport/src/serial_address.rs": "7d667f4365208d28dfed708eed6efd38ca7fd9f66c63765c1d81f00cfad01cdf",
     "rust/cbus-transport/src/verify.rs": "6d9d1c53831e78eb899f86c10e832b0ae2151684602d908af3f4645cc306d502",
-    "rust/cmqttd/tests/system_cgate_config.rs": "ad7cf975481614143f0072a87557a537513b5961d934e07fec0232a11b690f33",
+    "rust/cmqttd/tests/system_cgate_config.rs": "089fe89aa91dfbee5e19e28f9cdfb59dc04f1a7ee8cfeaf0b7abc797f62c321b",
     "rust/cmqttd/tests/system_cgate_config_admission.rs": "9647d6999622ccee2220e5a8b93dafab42465aa132f6a69dac3048517797700b",
     "rust/cmqttd/tests/system_cgate_event_transport.rs": "ad61de2c08ed74f94f77b7bb0841581a84d4e5346d6647b4766a93c1425aee32",
     "rust/testdata/fixtures/native_cgate_access_control.json": "9b719610959326006308c00e6a22e7216631e999b533c458c50629692e8f124a",
@@ -206,6 +209,7 @@
     "rust/testdata/vectors/cgate_event_fanout.jsonl": "19929d8c11cdd73ab031a7bbcd2dd2f46506940428326b4be029ea617512ca07",
     "rust/testdata/vectors/cgate_file_project_alias.json": "79e788db7b3e8f1443725f3757abc3b3e7f7e9234b1d12f89db520aa88034f64",
     "rust/testdata/vectors/cgate_final_authorization.jsonl": "0239063ad7d94f27593eea2dbf999cc7b3ecee188fc718e09b9a25d1640fedac",
+    "rust/testdata/vectors/cgate_java_roots.json": "b096df33c9b192eaa08382f49da901695aae56d08772ffed4644308f80925b8d",
     "rust/testdata/vectors/cgate_level_oid_tag_name.json": "5c53ccbcf69469bd9474df7bb26f36f08d28751f636ba4a643b7684cd7ba62d9",
     "rust/testdata/vectors/cgate_mock_delivery_bounds.json": "9e314fdfc618ef694c451e7a9bafee7c7475f064cb674a38efe16e2f885ff672",
     "rust/testdata/vectors/cgate_named_safe_graph.json": "564bbe87775c2dbb7f4e7c27e244d695a6bd9d2048a17968e07fb73b2582d908",
@@ -221,6 +225,7 @@
     "toolkit-cli/research/build_parity_register.py": "00b85c25158c67ec566564b5e7bbb04a01051c7c9eb39103d17eafbb24c84bb9",
     "toolkit-cli/research/cgate_session_differential.py": "29fc1d9a5994c13522067c0b47d94fdadeb3b5f2b0e3ce0704f54102b4f986d4",
     "toolkit-cli/research/fixtures/dali-ext-proxy-original-vectors.json": "828bc12ec7bf628a48ffa412b8154211a4a1207a202fee0d8dd9809bae1c8715",
+    "toolkit-cli/research/fixtures/native-cgate-help-differential-acceptance.json": "c8645c25686c43ee86360334694bcc3efbbaf83490aadb48afc25ac7457e1c4f",
     "toolkit-cli/research/functional-obligation-pilot.json": "8fca68938d03aa2d798c8a1fdd924e0ed4c2dd0c16297cad87a288d11afbd621",
     "toolkit-cli/research/local_cgate.py": "3df3f50db74bc1321b7d8b173927d88f50082df4bc67042b0bb2446e5f99e111",
     "toolkit-cli/research/native_dali_commissioning.py": "436080b900560c30d36d4df4eb545cc6712ee46baa310c41a3b277e9bb72ba55",
@@ -228,7 +233,7 @@
     "toolkit-cli/tests/test_cgate_session_differential.py": "3c54e086807909870c8bdff384b56483a604e014da803049e02eebc787868f9d",
     "toolkit-cli/tests/test_parity_register.py": "34cab434c3236e8caf33c0e328e19453027376741012f22e4b1ef3fd65d0ba70"
   },
-  "source_revision": "8d6655dc8ad30fabd6e0aa6249a3ca0d50eb7672",
+  "source_revision": "bf7ca61ecf1afd7af6f1f5d4d50176e4185bf1a4",
   "normalization": [
     "map queried cmdN IDs to connection a/b; require distinct IDs",
     "validate external IPv4 loopback peer ports and stable connection timestamps, then replace only their values",
@@ -299,14 +304,14 @@
         "300 sessionID=<b> origin=/127.0.0.1:<port-b> from=<time-b>"
       ],
       "rust_reply": [
-        "300-sessionID=cmd1 origin=internal from=20261219-041611 tag=Console",
-        "300-sessionID=cmd3 origin=/127.0.0.1:53082 from=20261219-041611",
-        "300 sessionID=cmd5 origin=/127.0.0.1:53083 from=20261219-041611"
+        "300-sessionID=cmd1 origin=internal from=20261220-103213 tag=Console",
+        "300-sessionID=cmd3 origin=/127.0.0.1:50998 from=20261220-103213",
+        "300 sessionID=cmd5 origin=/127.0.0.1:50999 from=20261220-103213"
       ],
       "rust_wire_reply": [
-        "[d02] 300-sessionID=cmd1 origin=internal from=20261219-041611 tag=Console\r\n",
-        "[d02] 300-sessionID=cmd3 origin=/127.0.0.1:53082 from=20261219-041611\r\n",
-        "[d02] 300 sessionID=cmd5 origin=/127.0.0.1:53083 from=20261219-041611\r\n"
+        "[d02] 300-sessionID=cmd1 origin=internal from=20261220-103213 tag=Console\r\n",
+        "[d02] 300-sessionID=cmd3 origin=/127.0.0.1:50998 from=20261220-103213\r\n",
+        "[d02] 300 sessionID=cmd5 origin=/127.0.0.1:50999 from=20261220-103213\r\n"
       ],
       "client_tag_echoed": true
     },
@@ -351,14 +356,14 @@
         "300 sessionID=<b> origin=/127.0.0.1:<port-b> from=<time-b>"
       ],
       "rust_reply": [
-        "300-sessionID=cmd1 origin=internal from=20261219-041611 tag=Console",
-        "300-sessionID=cmd3 origin=/127.0.0.1:53082 from=20261219-041611 tag=C-Bus Toolkit test",
-        "300 sessionID=cmd5 origin=/127.0.0.1:53083 from=20261219-041611"
+        "300-sessionID=cmd1 origin=internal from=20261220-103213 tag=Console",
+        "300-sessionID=cmd3 origin=/127.0.0.1:50998 from=20261220-103213 tag=C-Bus Toolkit test",
+        "300 sessionID=cmd5 origin=/127.0.0.1:50999 from=20261220-103213"
       ],
       "rust_wire_reply": [
-        "[d04] 300-sessionID=cmd1 origin=internal from=20261219-041611 tag=Console\r\n",
-        "[d04] 300-sessionID=cmd3 origin=/127.0.0.1:53082 from=20261219-041611 tag=C-Bus Toolkit test\r\n",
-        "[d04] 300 sessionID=cmd5 origin=/127.0.0.1:53083 from=20261219-041611\r\n"
+        "[d04] 300-sessionID=cmd1 origin=internal from=20261220-103213 tag=Console\r\n",
+        "[d04] 300-sessionID=cmd3 origin=/127.0.0.1:50998 from=20261220-103213 tag=C-Bus Toolkit test\r\n",
+        "[d04] 300 sessionID=cmd5 origin=/127.0.0.1:50999 from=20261220-103213\r\n"
       ],
       "client_tag_echoed": true
     },
@@ -447,14 +452,14 @@
         "300 sessionID=<b> origin=/127.0.0.1:<port-b> from=<time-b>"
       ],
       "rust_reply": [
-        "300-sessionID=cmd1 origin=internal from=20261219-041611 tag=Console",
-        "300-sessionID=cmd3 origin=/127.0.0.1:53082 from=20261219-041611 tag=C-Bus Toolkit test",
-        "300 sessionID=cmd5 origin=/127.0.0.1:53083 from=20261219-041611"
+        "300-sessionID=cmd1 origin=internal from=20261220-103213 tag=Console",
+        "300-sessionID=cmd3 origin=/127.0.0.1:50998 from=20261220-103213 tag=C-Bus Toolkit test",
+        "300 sessionID=cmd5 origin=/127.0.0.1:50999 from=20261220-103213"
       ],
       "rust_wire_reply": [
-        "[d08] 300-sessionID=cmd1 origin=internal from=20261219-041611 tag=Console\r\n",
-        "[d08] 300-sessionID=cmd3 origin=/127.0.0.1:53082 from=20261219-041611 tag=C-Bus Toolkit test\r\n",
-        "[d08] 300 sessionID=cmd5 origin=/127.0.0.1:53083 from=20261219-041611\r\n"
+        "[d08] 300-sessionID=cmd1 origin=internal from=20261220-103213 tag=Console\r\n",
+        "[d08] 300-sessionID=cmd3 origin=/127.0.0.1:50998 from=20261220-103213 tag=C-Bus Toolkit test\r\n",
+        "[d08] 300 sessionID=cmd5 origin=/127.0.0.1:50999 from=20261220-103213\r\n"
       ],
       "client_tag_echoed": true
     }
@@ -465,13 +470,13 @@
     "300-sessionID=cmd1 origin=internal from=20260925-211912 tag=Console"
   ],
   "rust_console_rows": [
-    "300-sessionID=cmd1 origin=internal from=20261219-041611 tag=Console",
-    "300-sessionID=cmd1 origin=internal from=20261219-041611 tag=Console",
-    "300-sessionID=cmd1 origin=internal from=20261219-041611 tag=Console"
+    "300-sessionID=cmd1 origin=internal from=20261220-103213 tag=Console",
+    "300-sessionID=cmd1 origin=internal from=20261220-103213 tag=Console",
+    "300-sessionID=cmd1 origin=internal from=20261220-103213 tag=Console"
   ],
   "peer_ports": {
-    "a": 53082,
-    "b": 53083
+    "a": 50998,
+    "b": 50999
   },
   "result": "passed",
   "errors": [],
@@ -481,5 +486,5 @@
   "passed": 9,
   "failed": 0,
   "skipped": 0,
-  "command": "/Volumes/external/cbus-toolkit-storage-20260915-v2/thermostat-integration-validation-20261004/primary-python-runtime/bin/python research/cgate_session_differential.py --mock-bin /Users/mitchell/source/cbus/rust/target/debug/cgate-mock --output research/fixtures/cgate-session-differential-fixed.json"
+  "command": "/Users/mitchell/.local/share/opencode/worktree/da1ab5/cli-parity-main/toolkit-cli/.venv/bin/python research/cgate_session_differential.py --mock-bin /Users/mitchell/.local/share/opencode/worktree/da1ab5/cli-parity-main/rust/target/debug/cgate-mock --output research/fixtures/cgate-session-differential-fixed.json"
 }

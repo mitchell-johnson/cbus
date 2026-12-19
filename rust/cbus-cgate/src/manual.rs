@@ -1354,64 +1354,22 @@ impl Server {
         }
 
         if first == "APIVER" {
-            if words.len() > 2 || (words.len() == 2 && !words[1].eq_ignore_ascii_case("details")) {
-                return Some(err(
-                    tag,
-                    status::BAD_REQUEST,
-                    "400 APIVER accepts only DETAILS",
-                ));
-            }
-            let mut versions = vec![
-                "event=1.0",
-                "schema-tag=1.1",
-                "schema-unitspec=1.0",
-                "cmd-syntax=1.0",
-                "cmd-project=1.1",
-                "cmd-pp=1.1",
-                "cmd-net=1.0",
-                "cmd-port=1.0",
-                "cmd-general=1.0",
-                "cmd-cbus=1.0",
-                "cmd-db=1.1",
-                "scene=1.0",
-            ];
-            if words.len() == 2 {
-                versions.push("rust-cbus-cgate=manual-3.4");
-            }
-            return Some(envelope(tag, 138, versions));
-        }
-
-        if first == "HELP" {
-            if words.len() > 2 {
-                return Some(err(
-                    tag,
-                    status::BAD_REQUEST,
-                    "400 HELP takes one optional topic",
-                ));
-            }
-            if let Some(topic) = words.get(1) {
-                if let Some(rows) = general_object_help(&topic.to_ascii_uppercase()) {
-                    return Some(fixed_help_response(tag, rows));
+            // Java oC consumes only the first optional token. DU formats the
+            // description separately from the version in DETAILS mode.
+            static VERSIONS: std::sync::LazyLock<Vec<[&str; 3]>> = std::sync::LazyLock::new(|| {
+                serde_json::from_str(include_str!("apiver.json")).expect("valid API catalogue")
+            });
+            let details = words
+                .get(1)
+                .is_some_and(|v| v.eq_ignore_ascii_case("details"));
+            let versions = VERSIONS.iter().map(|[key, version, change]| {
+                if details {
+                    format!(r#"{key}={version} LastChange="{change}""#)
+                } else {
+                    format!("{key}={version}")
                 }
-            }
-            let names: Vec<&str> = if let Some(topic) = words.get(1) {
-                let topic = topic.to_ascii_uppercase();
-                DOCUMENTED_COMMANDS
-                    .iter()
-                    .copied()
-                    .filter(|name| *name == topic || name.starts_with(&format!("{topic} ")))
-                    .collect()
-            } else {
-                DOCUMENTED_COMMANDS.to_vec()
-            };
-            if names.is_empty() {
-                return Some(err(tag, status::NOT_FOUND, "404 Help topic not found"));
-            }
-            return Some(envelope(
-                tag,
-                101,
-                names.into_iter().map(|n| format!("Help: {n}")),
-            ));
+            });
+            return Some(envelope(tag, 138, versions));
         }
 
         if first == "BROADCAST_EVENT" {
@@ -1444,46 +1402,6 @@ impl Server {
 
         if first == "LOCK" || first == "UNLOCK" {
             return Some(self.advisory_lock_command(tag, words, first == "LOCK"));
-        }
-
-        if first == "SHUTDOWN" {
-            if words.len() != 1 {
-                return Some(err(
-                    tag,
-                    status::BAD_REQUEST,
-                    "400 SHUTDOWN takes no arguments",
-                ));
-            }
-            self.shutdown_pending = true;
-            return Some(Response {
-                tag: tag.to_string(),
-                lines: vec![],
-                final_text: "600 Confirm shutdown with CONFIRM".to_string(),
-                status: 600,
-            });
-        }
-        if first == "CONFIRM" {
-            if words.len() != 1 {
-                return Some(err(
-                    tag,
-                    status::BAD_REQUEST,
-                    "400 CONFIRM takes no arguments",
-                ));
-            }
-            if !self.shutdown_pending {
-                return Some(err(
-                    tag,
-                    status::CONFLICT_STATE,
-                    "408 No operation awaiting confirmation",
-                ));
-            }
-            self.shutdown_pending = false;
-            return Some(Response {
-                tag: tag.to_string(),
-                lines: vec![],
-                final_text: "206 Shutdown confirmed (model remains available)".to_string(),
-                status: 206,
-            });
         }
 
         if first == "PORT" {
@@ -5407,56 +5325,23 @@ where
     }
 }
 
-fn fixed_help_response(tag: &str, rows: &[&str]) -> Response {
-    let (final_text, intermediate) = rows
-        .split_last()
-        .expect("fixed native help always has a final row");
-    Response {
-        tag: tag.to_string(),
-        lines: intermediate
-            .iter()
-            .map(|row| row.strip_prefix("101-").unwrap_or(row).to_string())
-            .collect(),
-        final_text: (*final_text).to_string(),
-        status: 101,
-    }
-}
-
-fn general_object_help(topic: &str) -> Option<&'static [&'static str]> {
-    Some(match topic {
-        "OID" => &[
-            "101-Help: Syntax:  OID",
-            "101 Help: Generate a unique Object ID (OID or uuid).",
-        ],
-        "TREE" | "TREEXML" | "TREEXMLDETAIL" | "REPORT" => {
-            &["101 Help: No help is available for this command."]
-        }
-        "SHOW" => &[
-            "101-Help: syntax: GET <object-id> <param-name>",
-            "101-Help: or:     SHOW  <object-id> <param-name>",
-            "101-Help: Show the parameter given in <param-name> for the object",
-            "101-Help: given in <object-id>.",
-            "101-Help: <object-id> is a network, group, unit, application, terminal or system entity",
-            "101-Help: <param-name> is a named parameter or '*' to show all parameters, ",
-            "101-Help: '?' to get a list of parameters, or '??' to get a list of parameters with",
-            "101 Help: descriptions.",
-        ],
-        "NEW" => &[
-            "101-Help: syntax: NEW <object-type> <object-id> <parameter>",
-            "101-Help: Creates a new object of the specified object type",
-            "101-Help:   <object-type>s are: UNIT | GROUP | IGROUP | PHANTOM",
-            "101-Help:   <object-id> is a network, group, unit, or system entity",
-            "101-Help: <param> is a parameter appropriate to the object type",
-            "101-Help: In the case of a UNIT type, then there is a second parameter defining",
-            "101 Help: the version of the unit to be created.",
-        ],
-        "BROADCAST_EVENT" => &[
-            "101-Help: Syntax:  BROADCAST_EVENT SP event-class [event-text]",
-            "101-Help: Send a broadcast event to the event and status change ports.",
-            "101-Help:  event-class is the class of this event.",
-            "101 Help:  event-text (optional) is the text that will be sent as an event.",
-        ],
-        _ => return None,
+/// Build 2001 topic catalogue generated by scripts/cgate_discovery.py.
+/// Keep HELP lookup separate from dispatch so multi-word topics never run.
+pub(crate) fn topic_help(tag: &str, words: &[String]) -> Option<Response> {
+    type Catalogue = std::collections::HashMap<String, Vec<String>>;
+    static TOPICS: std::sync::LazyLock<Catalogue> = std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!("help.json")).expect("valid HELP catalogue")
+    });
+    let topic = words.join(" ");
+    let key = match topic.as_str() {
+        "" | "?" => "HELP",
+        other => other,
+    };
+    let rows = TOPICS.get(key)?;
+    Some(if rows.is_empty() {
+        err(tag, status::BAD_REQUEST, "400 Syntax Error.")
+    } else {
+        envelope(tag, 101, rows.iter().cloned())
     })
 }
 

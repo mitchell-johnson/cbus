@@ -524,6 +524,26 @@ cbus-toolkit cgate --host HOST database-document --project //PROJECT --output da
 
 ## C-Gate and PCI
 
+`cgate apiver` returns all advertised versions in `versions` and keeps the
+last entry in `protocol_reply`. `cgate network tree ADDRESS --xml` joins the
+347 payloads in `xml`. A 401 still exits with an error and empty XML.
+
+`cgate network sync ADDRESS` sends a retry count of 2 by default. Its
+65-second deadline restarts on each 120 progress row. An explicit
+`cgate --timeout SECONDS` sets a fixed command deadline. Sync and unravel
+report known progress errors even when the final reply says OK. For
+`network sync-new`, no new units, a missing requested unit or a unit already
+in the model returns `no_change: true` and `cgate_accepted: false`.
+
+Use `cgate project directory` to list all projects, `project stop NAME` to
+stop one, or `project close NAME` with either `--strict` or `--force`.
+By default `project load NAME` stops on a version refusal. To allow an
+upgrade, use `cgate project load NAME --upgrade-backup NEWNAME` with a
+different, unused project name. On a DBVersion or SchemaVersion refusal,
+the CLI requests a server-side copy, then transforms the original only
+after C-Gate confirms the copy. It does not repeat the load. Run
+`project load NAME` separately to verify that the upgraded project opens.
+
 Outgoing CAL routes can also be encoded and inspected offline:
 
 ```sh

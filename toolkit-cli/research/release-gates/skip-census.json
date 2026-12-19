@@ -50,8 +50,8 @@
     "unclassified": "condition the static interpreter cannot attribute"
   },
   "summary": {
-    "test_modules": 938,
-    "modules_without_skip_sites": 595,
+    "test_modules": 939,
+    "modules_without_skip_sites": 596,
     "modules_with_skip_sites": 343,
     "modules_by_category": {
       "cgate_test_host": 136,

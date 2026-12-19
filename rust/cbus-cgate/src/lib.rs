@@ -107,6 +107,74 @@ pub struct Response {
     pub status: u16,
 }
 
+// C-Gate 3.4 nB accepts all three spellings but always prints manufacturer.
+fn identify_field(words: &[&str]) -> String {
+    match words
+        .get(2)
+        .copied()
+        .unwrap_or("all")
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "man" | "0" => "manufacturer".to_owned(),
+        field => field.to_owned(),
+    }
+}
+
+fn identify_response(tag: &str, net: u8, unit: u8, field: &str, value: &str) -> Response {
+    Response {
+        tag: tag.to_owned(),
+        lines: Vec::new(),
+        final_text: format!("300 p/{net}/{unit} {field}={value}"),
+        status: 300,
+    }
+}
+
+/// Action awaiting CONFIRM on a single C-Gate command connection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExitRequest {
+    /// Stop the process normally.
+    Shutdown,
+    /// Ask the supervisor for a restart (native exit code 126).
+    Restart,
+}
+
+fn exit_command(tag: &str, verb: &str, argc: usize, pending: &mut Option<ExitRequest>) -> Response {
+    let previous = pending.take();
+    if argc != 1 {
+        return err(tag, 400, &format!("400 {verb} takes no arguments"));
+    }
+    match verb {
+        "SHUTDOWN" | "RESTART" => {
+            *pending = Some(if verb == "RESTART" {
+                ExitRequest::Restart
+            } else {
+                ExitRequest::Shutdown
+            });
+            err(
+                tag,
+                600,
+                "600 Critical operation. Type CONFIRM to continue.",
+            )
+        }
+        "CONFIRM" => match previous {
+            Some(ExitRequest::Shutdown) => err(tag, 206, "206 Shutdown confirmed."),
+            Some(ExitRequest::Restart) => err(tag, 205, "205 Restart confirmed."),
+            None => err(tag, 400, "400 Syntax Error."),
+        },
+        _ => unreachable!(),
+    }
+}
+
+fn unavailable_extension(tag: &str, verb: &str) -> Response {
+    // oR is an unavailable command, not a scripting interface. oY cannot
+    // load the optional WebCommand class in the standalone profile.
+    match verb {
+        "WEB" => err(tag, 408, "408 Operation failed: Unable to load class com.clipsal.cgate.web.WebCommand com.clipsal.cgate.web.WebCommand"),
+        _ => err(tag, 408, "408 Operation failed: Not available"),
+    }
+}
+
 /// Validate and split one client command line.
 pub fn parse_command(line: &str) -> Result<TaggedCommand, String> {
     if line.is_empty() || line.len() > 1024 * 1024 {
@@ -2778,7 +2846,7 @@ pub struct Server {
     /// Named scene snapshots recorded by `SCENE RECORD`.
     scene_snapshots: HashMap<String, Vec<(String, u8)>>,
     /// Two-phase shutdown state used by `SHUTDOWN`/`CONFIRM`.
-    shutdown_pending: bool,
+    pending_exit: Option<ExitRequest>,
     /// Last `PROJECT SAVE` image of each project. A project without an image
     /// (never saved, or created by a verb with no captured save boundary)
     /// is left unchanged by `PROJECT CLOSE`.
@@ -2879,7 +2947,7 @@ impl Server {
             advisory_locks: std::collections::HashSet::new(),
             session_tag: None,
             scene_snapshots: HashMap::new(),
-            shutdown_pending: false,
+            pending_exit: None,
             saved_projects: HashMap::new(),
             database_files: HashMap::new(),
             database_file_unit_documents: HashMap::new(),
@@ -3112,7 +3180,20 @@ impl Server {
         }
     }
 
+    /// Dispatch on a shared model without sharing pending confirmations.
+    pub fn handle_for_session(
+        &mut self,
+        line: &str,
+        pending: &mut Option<ExitRequest>,
+    ) -> Response {
+        std::mem::swap(&mut self.pending_exit, pending);
+        let response = self.handle(line);
+        std::mem::swap(&mut self.pending_exit, pending);
+        response
+    }
+
     fn handle_command(&mut self, line: &str) -> Response {
+        let previous = self.pending_exit.take();
         self.last_command_unknown = false;
         let cmd = match parse_command(line) {
             Ok(c) => c,
@@ -3159,6 +3240,24 @@ impl Server {
             .iter()
             .map(|word| word.to_ascii_uppercase())
             .collect::<Vec<_>>();
+        let root = upper_words[0].as_str();
+        if matches!(root, "SHUTDOWN" | "RESTART" | "CONFIRM") {
+            if self.access == AccessLevel::Monitor {
+                return err(&cmd.tag, 420, "420 Access denied.");
+            }
+            self.pending_exit = previous;
+            return exit_command(&cmd.tag, root, words.len(), &mut self.pending_exit);
+        }
+        if matches!(root, "JPYTHON" | "=" | "WEB") {
+            return unavailable_extension(&cmd.tag, root);
+        }
+        if root == "DBGETMETA" {
+            return self.dbgetmeta(&cmd.tag, &words);
+        }
+        if matches!(root, "HELP" | "?") {
+            return manual::topic_help(&cmd.tag, &upper_words[1..])
+                .unwrap_or_else(|| err(&cmd.tag, 400, "400 Syntax Error."));
+        }
         if let Some(response) = service::family_help::response(&cmd.tag, &words, &upper_words) {
             return response;
         }
@@ -3401,7 +3500,7 @@ impl Server {
     /// Native `ID <unit> <field>` (C-Gate 3.4 handler `nB`) reads the unit on
     /// the bus: one `300 p/<net>/<unit> <field>=<value>` line, or 521 when the
     /// unit cannot answer. The mock answers `type` and `version` from its
-    /// physical inventory; other fields have no modeled source.
+    /// physical inventory, plus the manufacturer when supplied and the native summary placeholder.
     fn identify_unit(&self, tag: &str, words: &[&str]) -> Response {
         let Some(address) = words.get(1).copied() else {
             return err(tag, status::BAD_REQUEST, "400 Syntax Error.");
@@ -3427,22 +3526,22 @@ impl Server {
         if !network.physical.contains_key(&unit) && !network.units.contains_key(&unit) {
             return not_found();
         }
-        let field = words
-            .get(2)
-            .map_or("all".to_string(), |w| w.to_ascii_lowercase());
+        let field = identify_field(words);
+        if field == "summary" {
+            return identify_response(tag, net, unit, &field, "[not available]");
+        }
         let physical = network.physical.get(&unit);
         let online = matches!(network.state, NetworkState::Open | NetworkState::Ok);
         let value = match (online, physical, field.as_str()) {
             (true, Some(found), "type") => &found.unit_type,
             (true, Some(found), "version") => &found.firmware,
+            (true, Some(found), "manufacturer") => match found.fields.get("Manufacturer") {
+                Some(name) if !name.trim().is_empty() => name,
+                _ => return unavailable(),
+            },
             _ => return unavailable(),
         };
-        Response {
-            tag: tag.to_string(),
-            lines: vec![],
-            final_text: format!("300 p/{net}/{unit} {field}={value}"),
-            status: 300,
-        }
+        identify_response(tag, net, unit, &field, value)
     }
 
     /// Native `START_BACKGROUND_JOB <job-name>` (top-level `pf`, Clipsal
@@ -5557,6 +5656,60 @@ impl Server {
             final_text: "344 End XML Snippet".to_string(),
             status: 344,
         }
+    }
+
+    /// Java Cy emits object identity, immediate parent identity and type in order.
+    /// Resolve exact database paths only. Physical-only units have no database OID.
+    fn dbgetmeta(&self, tag: &str, words: &[&str]) -> Response {
+        let Some(path) = words.get(1).map(|p| p.trim_end_matches('/')) else {
+            return err(tag, 400, "400 Syntax Error.");
+        };
+        let Some((oid, parent, kind)) = self.database_identity(path) else {
+            return err(tag, 401, "401 Bad object or device ID.");
+        };
+        Response {
+            tag: tag.to_string(),
+            status: 342,
+            lines: vec![
+                format!("{path}/OID={oid}"),
+                format!("{path}/ParentOID={parent}"),
+            ],
+            final_text: format!("342 {path}/Type={kind}"),
+        }
+    }
+
+    fn database_identity(&self, path: &str) -> Option<(&str, &str, &str)> {
+        let parts = path.strip_prefix("//")?.split('/').collect::<Vec<_>>();
+        let project = *parts.first()?;
+        let record = self.projects.get(project)?;
+        let root = self.named_project_oid(project).unwrap_or("null");
+        if parts.len() == 1 {
+            return Some((root, "null", "Project"));
+        }
+        let network = record.networks.get(&parts[1].parse::<u8>().ok()?)?;
+        if parts.len() == 2 {
+            return Some((&network.oid, root, "Network"));
+        }
+        if parts[2].eq_ignore_ascii_case("p") && parts.len() == 4 {
+            let unit = network.units.get(&parts[3].parse::<u8>().ok()?)?;
+            return Some((&unit.oid, &network.oid, "Unit"));
+        }
+        let lookup = |target: &str| {
+            self.db_pending
+                .values()
+                .find(|row| row.project == project && row.path.as_deref() == Some(target))
+        };
+        let object = lookup(path)?;
+        let parent = if parts.len() == 3 {
+            network.oid.as_str()
+        } else {
+            lookup(path.rsplit_once('/')?.0)?.oid.as_str()
+        };
+        let kind = match object.element.as_str() {
+            "NetVar" => "NetworkVariable",
+            other => other,
+        };
+        Some((&object.oid, parent, kind))
     }
 
     fn dbget(&mut self, tag: &str, words: &[&str]) -> Response {
@@ -9722,6 +9875,7 @@ impl Server {
     /// Supports scalar and evidenced complete typed-object `DBSETXML path`
     /// plus bounded CGL 1.1 `CGL IMPORT project` label-graph documents.
     pub fn handle_document(&mut self, line: &str, document: &str) -> Response {
+        self.pending_exit = None;
         let response = self.handle_document_command(line, document);
         if response.status < 400 {
             self.rebuild_oid_index_after(line);

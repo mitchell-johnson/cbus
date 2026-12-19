@@ -571,7 +571,11 @@ async fn config_native_family_is_scoped_authenticated_durable_and_keeps_mqtt_liv
     );
     assert_eq!(
         capabilities["config_live_effects"],
-        serde_json::json!(["accept-connections-from", "access-control-file"])
+        serde_json::json!([
+            "accept-connections-from",
+            "access-control-file",
+            "allow-recall-write"
+        ])
     );
     assert_eq!(
         capabilities["config_dispositions"]

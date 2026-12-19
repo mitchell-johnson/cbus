@@ -5,19 +5,19 @@
   "purpose": "Evidence-bounded per-path contracts; unresolved fields are explicit and route coverage is not functional acceptance.",
   "sources": {
     "capability_matrix": {
-      "sha256": "ed1878c124e3a9ffced580659664566da30f3d0977e00ec2d729afb54a89b3a7"
+      "sha256": "5d6ec980cf896cd87283bc618f2e1520dd58b1c4ce42f555935f18ec61b4f96c"
     },
     "manual": {
-      "sha256": "a4499cebcff3fe9f4498383582796bea213556cadf25a4a47e5e564e0e4a5b41"
+      "sha256": "7587c367e674b39401dc70b6289cf41a235b1bc156f02550f2a19ca9e5c048b7"
     },
     "service": {
-      "sha256": "d5845bda7dbbbf9e43263a239f7d0014bef2ab9e9807353ab3d4ffa799e9a7e4"
+      "sha256": "4d28f4d7ccc5dab7bf9a37e05e167f1bd39b9aadadcc93491bc8af4c0ed4ef5a"
     },
     "event_mode": {
-      "sha256": "dc72b4eaaba696f6e55c17395bf6bc8054e2ae95b18f01314fcfa50a2041ac06"
+      "sha256": "7f30842243e11d48f6d7a52fad9fa91b8c68bff90b72ef43b8fa76f44e44c820"
     },
     "authorization_policy": {
-      "sha256": "69458f0d7e771656780be2fc534429a9a41a4007ea46872c4085cedecaa1ee12"
+      "sha256": "d26a12af96db02da6a7637d76b2dd8f3f244e4b0f6796f192641ac1ed7359056"
     },
     "access_handler_registry": {
       "sha256": "d6e06d790800f524a06b43bfd7edbb54ce6e5fec6553f34e52737dd96848b778"
@@ -55080,7 +55080,7 @@
       "id": "cgate-contract:3843971dcfdee508",
       "path": "ID",
       "inventory": "primary",
-      "routing_evidence": "Service::handle routes Toolkit's recovered TcgcIdentify form `ID <unit> type|version` to one correlated PCI IDENTIFY of attribute 1 (type) or 2 (version). Unknown units return the native 401, offline or unsupported fields return 521, and the accepted single 300 p/<net>/<unit> <field>=<value> row is returned without replay (issue #180).",
+      "routing_evidence": "Service::handle uses direct or topology-routed IDENTIFY for manufacturer (man or 0), type and version. Summary returns the native placeholder locally. Unknown units return 401 and unavailable reads return 521. Gateway-specific selectors remain unverified (issue #180).",
       "axes": {
         "selector_grammar": {
           "status": "partial",
@@ -55234,7 +55234,7 @@
                 "rust/cbus-cgate/src/capability_matrix.rs#CAPABILITY_MATRIX"
               ],
               "known": {
-                "routing_evidence": "Service::handle routes Toolkit's recovered TcgcIdentify form `ID <unit> type|version` to one correlated PCI IDENTIFY of attribute 1 (type) or 2 (version). Unknown units return the native 401, offline or unsupported fields return 521, and the accepted single 300 p/<net>/<unit> <field>=<value> row is returned without replay (issue #180)."
+                "routing_evidence": "Service::handle uses direct or topology-routed IDENTIFY for manufacturer (man or 0), type and version. Summary returns the native placeholder locally. Unknown units return 401 and unavailable reads return 521. Gateway-specific selectors remain unverified (issue #180)."
               }
             }
           }
@@ -55266,8 +55266,8 @@
           }
         }
       },
-      "axes_sha256": "8694bf8c9669f96f03e69247c68b0365354cbfffe2beb8f0c680c19a21fd7684",
-      "contract_sha256": "755c5dabf36adbbf70e6fa81013440ecc8faa9b7c0407426f7d09a091a8e9fef"
+      "axes_sha256": "992f3cf10b190bc490609ea33245c4a672a70d9184531d9110a05868fdcd1bfa",
+      "contract_sha256": "2abdd1e24811fbf36c09a1b7f2466724398302039ced4be5c2fdede5ca08c5d2"
     },
     {
       "id": "cgate-contract:eba4d35f4f0df04d",

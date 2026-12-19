@@ -33,8 +33,8 @@
         "target": "owned C-Gate 3.4.0.2001 native external command-session payload capture",
         "artifact_sha256": "d2752f56f3e0abcbff10d805e7803b29704337368b09580e5685e3b3bf6d3c5f"
       },
-      "source_revision": "8d6655dc8ad30fabd6e0aa6249a3ca0d50eb7672",
-      "command": "/Volumes/external/cbus-toolkit-storage-20260915-v2/thermostat-integration-validation-20261004/primary-python-runtime/bin/python research/run_cgate_session_cmqttd_differential.py --cmqttd-bin /Users/mitchell/source/cbus/rust/target/debug/cmqttd --output research/fixtures/cgate-session-differential-cmqttd.json",
+      "source_revision": "bf7ca61ecf1afd7af6f1f5d4d50176e4185bf1a4",
+      "command": "/Users/mitchell/.local/share/opencode/worktree/da1ab5/cli-parity-main/toolkit-cli/.venv/bin/python research/run_cgate_session_cmqttd_differential.py --cmqttd-bin /Users/mitchell/.local/share/opencode/worktree/da1ab5/cli-parity-main/rust/target/debug/cmqttd --output research/fixtures/cgate-session-differential-cmqttd.json",
       "exit_code": 0,
       "invalidates_on": {
         "inputs": [
@@ -52,6 +52,7 @@
           "rust/cbus-cgate/research/native_remaining_authorization_probe.py",
           "rust/cbus-cgate/research/native_unprobed_authorization_probe.py",
           "rust/cbus-cgate/src/access.rs",
+          "rust/cbus-cgate/src/apiver.json",
           "rust/cbus-cgate/src/application_copy.rs",
           "rust/cbus-cgate/src/application_set.rs",
           "rust/cbus-cgate/src/application_set_tests.rs",
@@ -64,6 +65,7 @@
           "rust/cbus-cgate/src/dlt_profiles.rs",
           "rust/cbus-cgate/src/etherlite.rs",
           "rust/cbus-cgate/src/file.rs",
+          "rust/cbus-cgate/src/help.json",
           "rust/cbus-cgate/src/lib.rs",
           "rust/cbus-cgate/src/main.rs",
           "rust/cbus-cgate/src/manual.rs",
@@ -88,6 +90,7 @@
           "rust/cbus-cgate/src/service/dali_proxy_lines.rs",
           "rust/cbus-cgate/src/service/dali_specialized.rs",
           "rust/cbus-cgate/src/service/family_help.rs",
+          "rust/cbus-cgate/src/service/legacy.rs",
           "rust/cbus-cgate/src/service/move_journal.rs",
           "rust/cbus-cgate/src/service/net_lifecycle.rs",
           "rust/cbus-cgate/src/service/pp_patch.rs",
@@ -241,6 +244,7 @@
           "rust/testdata/vectors/cgate_event_fanout.jsonl",
           "rust/testdata/vectors/cgate_file_project_alias.json",
           "rust/testdata/vectors/cgate_final_authorization.jsonl",
+          "rust/testdata/vectors/cgate_java_roots.json",
           "rust/testdata/vectors/cgate_level_oid_tag_name.json",
           "rust/testdata/vectors/cgate_mock_delivery_bounds.json",
           "rust/testdata/vectors/cgate_named_safe_graph.json",
@@ -256,6 +260,7 @@
           "toolkit-cli/research/build_parity_register.py",
           "toolkit-cli/research/cgate_session_differential.py",
           "toolkit-cli/research/fixtures/dali-ext-proxy-original-vectors.json",
+          "toolkit-cli/research/fixtures/native-cgate-help-differential-acceptance.json",
           "toolkit-cli/research/functional-obligation-pilot.json",
           "toolkit-cli/research/local_cgate.py",
           "toolkit-cli/research/native_dali_commissioning.py",
@@ -264,7 +269,7 @@
           "toolkit-cli/tests/test_cgate_session_differential.py",
           "toolkit-cli/tests/test_parity_register.py"
         ],
-        "fingerprint_sha256": "1fe8a23ff98a1b5c73ed426cc2015e9a6fd37518fae715a1ec01d2da03e8a049"
+        "fingerprint_sha256": "d2eb61c8cc232e72b3607577d6a1a01a009b412efad322eaa98a50e4eda3964b"
       },
       "report_verification": {
         "format": "cgate-session-differential-v2",
@@ -279,11 +284,11 @@
         {
           "role": "report",
           "path": "research/fixtures/cgate-session-differential-cmqttd.json",
-          "sha256": "176a320d23590f6b40902e84262d966a7a3febf80ac2c73c1001b32a7f4899b1"
+          "sha256": "3c921ef83fc4c3e721d353fcd5082f6d049b77aee5eeb80945a964c736db0e27"
         }
       ],
       "skips": [],
-      "record_sha256": "c631ddc9c6bd292ba4669fa2336b7297e759b5684d9fa5e279fc54228fa16e27"
+      "record_sha256": "8ee4165f9d454366e4e03ffc06772e8cdc0fa6fc359464f3b14e43e0dc336c47"
     },
     {
       "id": "evidence:cgate-session-id-tagged-wire-differential-v1",
@@ -318,8 +323,8 @@
         "target": "owned C-Gate 3.4.0.2001 native numeric-tag SESSION_ID wire capture",
         "artifact_sha256": "76f77ea955a6575700ea350aba52f8b136599119c07d955f4d04cce3ab5469c8"
       },
-      "source_revision": "8d6655dc8ad30fabd6e0aa6249a3ca0d50eb7672",
-      "command": "/Volumes/external/cbus-toolkit-storage-20260915-v2/thermostat-integration-validation-20261004/primary-python-runtime/bin/python research/cgate_tagged_session_differential.py --mock-bin /Users/mitchell/source/cbus/rust/target/debug/cgate-mock --cmqttd-bin /Users/mitchell/source/cbus/rust/target/debug/cmqttd --output-dir research/runtime",
+      "source_revision": "bf7ca61ecf1afd7af6f1f5d4d50176e4185bf1a4",
+      "command": "/Users/mitchell/.local/share/opencode/worktree/da1ab5/cli-parity-main/toolkit-cli/.venv/bin/python research/cgate_tagged_session_differential.py --mock-bin /Users/mitchell/.local/share/opencode/worktree/da1ab5/cli-parity-main/rust/target/debug/cgate-mock --cmqttd-bin /Users/mitchell/.local/share/opencode/worktree/da1ab5/cli-parity-main/rust/target/debug/cmqttd --output-dir research/runtime",
       "exit_code": 0,
       "invalidates_on": {
         "inputs": [
@@ -338,6 +343,7 @@
           "rust/cbus-cgate/research/native_remaining_authorization_probe.py",
           "rust/cbus-cgate/research/native_unprobed_authorization_probe.py",
           "rust/cbus-cgate/src/access.rs",
+          "rust/cbus-cgate/src/apiver.json",
           "rust/cbus-cgate/src/application_copy.rs",
           "rust/cbus-cgate/src/application_set.rs",
           "rust/cbus-cgate/src/application_set_tests.rs",
@@ -350,6 +356,7 @@
           "rust/cbus-cgate/src/dlt_profiles.rs",
           "rust/cbus-cgate/src/etherlite.rs",
           "rust/cbus-cgate/src/file.rs",
+          "rust/cbus-cgate/src/help.json",
           "rust/cbus-cgate/src/lib.rs",
           "rust/cbus-cgate/src/main.rs",
           "rust/cbus-cgate/src/manual.rs",
@@ -374,6 +381,7 @@
           "rust/cbus-cgate/src/service/dali_proxy_lines.rs",
           "rust/cbus-cgate/src/service/dali_specialized.rs",
           "rust/cbus-cgate/src/service/family_help.rs",
+          "rust/cbus-cgate/src/service/legacy.rs",
           "rust/cbus-cgate/src/service/move_journal.rs",
           "rust/cbus-cgate/src/service/net_lifecycle.rs",
           "rust/cbus-cgate/src/service/pp_patch.rs",
@@ -526,6 +534,7 @@
           "rust/testdata/vectors/cgate_event_fanout.jsonl",
           "rust/testdata/vectors/cgate_file_project_alias.json",
           "rust/testdata/vectors/cgate_final_authorization.jsonl",
+          "rust/testdata/vectors/cgate_java_roots.json",
           "rust/testdata/vectors/cgate_level_oid_tag_name.json",
           "rust/testdata/vectors/cgate_mock_delivery_bounds.json",
           "rust/testdata/vectors/cgate_named_safe_graph.json",
@@ -544,6 +553,7 @@
           "toolkit-cli/research/cgate_tagged_session_differential.py",
           "toolkit-cli/research/experiments/2026-09-28/cgate-tagged-session-native.json",
           "toolkit-cli/research/fixtures/dali-ext-proxy-original-vectors.json",
+          "toolkit-cli/research/fixtures/native-cgate-help-differential-acceptance.json",
           "toolkit-cli/research/local_cgate.py",
           "toolkit-cli/research/native_dali_commissioning.py",
           "toolkit-cli/src/cbus_toolkit/parity.py",
@@ -551,7 +561,7 @@
           "toolkit-cli/tests/test_cgate_tagged_session_differential.py",
           "toolkit-cli/tests/test_parity_register.py"
         ],
-        "fingerprint_sha256": "f50d65eb130e62b8e67cabfdc8b047936607942dc27942f091561368cf7e3234"
+        "fingerprint_sha256": "42eb4893756a3a506e39bd2c7926db330bd30cd9c3cdb15544a216d706e0c932"
       },
       "report_verification": {
         "format": "cgate-tagged-session-differential-v1",
@@ -566,11 +576,11 @@
         {
           "role": "report",
           "path": "research/fixtures/cgate-tagged-session-differential-cmqttd.json",
-          "sha256": "d1143c543cc1aed5d39ceee45555567930b2e8ec4b11b7e1989edc0441894303"
+          "sha256": "3bcf439a2d2afc444a68f5558bd4d2f12dad447df78ecb0a4c763a1124281968"
         }
       ],
       "skips": [],
-      "record_sha256": "5151c19b917d54f3c8e81a4daf1dc49bfbca2dd6c7339baa5a512956c9de75f0"
+      "record_sha256": "867cec4f5c458118a35e18850b82725ab6e8bd737500a62e5e24335ff79ab2e7"
     },
     {
       "id": "evidence:cgate-session-id-physical-applicability-v1",
@@ -611,7 +621,7 @@
         "kind": "offline",
         "identity": "source-bound review of the owned native loopback capture and local-only C-Gate path contracts"
       },
-      "source_revision": "8d6655dc8ad30fabd6e0aa6249a3ca0d50eb7672",
+      "source_revision": "bf7ca61ecf1afd7af6f1f5d4d50176e4185bf1a4",
       "command": "PYTHONPATH=src python3 research/cgate_session_physical_applicability.py --output research/fixtures/cgate-session-physical-applicability.json",
       "exit_code": 0,
       "invalidates_on": {
@@ -622,7 +632,7 @@
           "toolkit-cli/research/functional-obligation-pilot.json",
           "toolkit-cli/src/cbus_toolkit/cgate-contract-inventory.json"
         ],
-        "fingerprint_sha256": "d1cb1ddcdc8beb304b820bd7a2e846a8e691eb42a0e7dff4a511827ff7640f81"
+        "fingerprint_sha256": "5c953c59b29e83df6ebda4561cf9fb7fcc3656f3187956cbf25a3b232fc13639"
       },
       "report_verification": {
         "format": "cbus-parity-test-report-v1",
@@ -642,16 +652,16 @@
         {
           "role": "input",
           "path": "src/cbus_toolkit/cgate-contract-inventory.json",
-          "sha256": "7260f02b4528673aa4f4f5017c91b9f3345346054a89208daad46cc1282b2e50"
+          "sha256": "9e2bdebee4f2c8520eca40b47dcb523c472a25c26710ff2f8c252e80c7e0c014"
         },
         {
           "role": "report",
           "path": "research/fixtures/cgate-session-physical-applicability.json",
-          "sha256": "a877dbbcd07cf12ded490c2c0d4890ea19bef1f031da6110fe11ac1053163074"
+          "sha256": "b72d003a32a87fd778001120ee3487d1d8634a68c5fac7a1f4a48db530ec4f1b"
         }
       ],
       "skips": [],
-      "record_sha256": "293d3819da7c3bd69dce7ddbc823d932ee809a2bb44450334acf476fed42ea93"
+      "record_sha256": "2ad077ce325b5746664d7d8a70b1d981a5d0975c18ae2ca26c4acf333bda4a3e"
     },
     {
       "id": "evidence:toolkit-help-documentation-disposition-v1",
@@ -35878,7 +35888,7 @@
         "kind": "offline",
         "identity": "source-bound documentation-scope review of the Toolkit 1.18.0 help census"
       },
-      "source_revision": "8d6655dc8ad30fabd6e0aa6249a3ca0d50eb7672",
+      "source_revision": "bf7ca61ecf1afd7af6f1f5d4d50176e4185bf1a4",
       "command": "PYTHONPATH=src:research python3 research/toolkit_help_disposition.py --output research/fixtures/toolkit-help-documentation-disposition.json",
       "exit_code": 0,
       "invalidates_on": {
@@ -35942,11 +35952,11 @@
         {
           "role": "report",
           "path": "research/fixtures/toolkit-help-documentation-disposition.json",
-          "sha256": "3a369a8acd81860acd52e4e092fc84b2bb1dee85fb7022da7fb42e0670fd07eb"
+          "sha256": "904060dcf092d77d4b43517b571c915efbc5e2e8068bfb811c47978eaac17126"
         }
       ],
       "skips": [],
-      "record_sha256": "402df7c3a2be5f8148276980b377c4610b26f86fdad1ab4e3d81b22db93ecfd0"
+      "record_sha256": "f3185f470437bd0aed73199d3a7b5e6e905df32932e5fe7acf0856d973c0f469"
     }
   ]
 }
