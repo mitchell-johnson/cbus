@@ -351,7 +351,7 @@ class SerialAddressFixtureTests(unittest.TestCase):
 @unittest.skipUnless(os.environ.get('CBUS_CGATE_TEST_HOST'),'Set CBUS_CGATE_TEST_HOST for native restarted-fixture reads')
 class NativeSerialAddressFixtureTests(unittest.TestCase):
     def test_exact_vendor_reads_both_persisted_serials_without_addressing_or_database_writes(self):
-        from cbus_toolkit.cgate import CGateClient
+        from cbus_toolkit.cgate import CGateClient, CGateError
         from cbus_toolkit.native import NativeProjects,NativeDatabase
         from cbus_toolkit.networks import NativeNetworks
         from cbus_toolkit.programming import xml_text
@@ -382,7 +382,17 @@ class NativeSerialAddressFixtureTests(unittest.TestCase):
                     self.assertEqual(retries.lines,('300 '+network+': Retries=0',))
                     start=len(restored.wire_log);checks={}
                     for address in (6,255):
-                        result=client.command('NET CHECKUNIT '+network+' '+str(address))
+                        # A native MMI can transiently report 408 while a fresh
+                        # disposable project is still settling after NET OPEN.
+                        # Retry the read-only CHECKUNIT without mutating state.
+                        for attempt in range(1,6):
+                            try:
+                                result=client.command('NET CHECKUNIT '+network+' '+str(address))
+                            except CGateError as error:
+                                if error.response.status!=408 or attempt==5:raise
+                                time.sleep(.5)
+                                continue
+                            break
                         self.assertEqual(result.lines,('120 Single unit detected at address: '+str(address),))
                         checks[str(address)]=list(result.lines)
                     self.assertEqual(xml_text(db.get(network,xml=True)),xml_before)

@@ -416,13 +416,35 @@ FAMILY_RECEIPT = Path(__file__).resolve().parents[1] / "research/fixtures/key-pr
 def native_endpoint():
     """Yield an owned loopback C-Gate, or the explicitly configured disposable server."""
     if os.environ.get("CBUS_NATIVE_SERVICE_BACKEND") == "local":
+        from cbus_toolkit.cgate import CGateClient
         from research.local_cgate import LocalCGate
         vendor = os.environ.get("CBUS_LOCAL_CGATE_VENDOR", Path(__file__).resolve().parents[1] / "research/vendor/cgate/app")
-        service = LocalCGate(vendor, java=os.environ["CBUS_CGATE_JAVA"])
-        # Project deletion needs the administrative level on the owned instance.
-        (service.work / "config/access.txt").write_text("interface 127.0.0.1 Clipsal\n")
-        with service:
-            yield "127.0.0.1", service.port
+        last_error = None
+        for _ in range(3):
+            service = LocalCGate(vendor, java=os.environ["CBUS_CGATE_JAVA"])
+            try:
+                # Project deletion needs the administrative level on the owned instance.
+                (service.work / "config/access.txt").write_text("interface 127.0.0.1 Clipsal\n")
+                service.start()
+                # Listener ownership alone does not prove the command greeting
+                # is ready on a heavily scheduled host. Probe it on a separate
+                # connection before handing the fresh process to the test.
+                with CGateClient("127.0.0.1", service.port, timeout=60) as probe:
+                    if not (probe.greeting or "").startswith("201 "):
+                        raise RuntimeError("Owned native C-Gate did not publish a 201 greeting")
+            except BaseException as error:
+                service._cleanup_preserving(error)
+                last_error = error
+                continue
+            try:
+                yield "127.0.0.1", service.port
+            except BaseException as error:
+                service._cleanup_preserving(error)
+                raise
+            else:
+                service.close()
+            return
+        raise last_error or RuntimeError("Owned native C-Gate did not become ready")
     else:
         yield os.environ["CBUS_CGATE_TEST_HOST"], int(os.environ.get("CBUS_CGATE_TEST_PORT", "20023"))
 

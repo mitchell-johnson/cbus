@@ -50,17 +50,31 @@ def _start_owned_service() -> None:
     global _service, _start_error
     if _service is not None or _start_error is not None:
         return
+    from cbus_toolkit.cgate import CGateClient
     from research.local_cgate import LocalCGate
-    service = LocalCGate(os.environ["CBUS_LOCAL_CGATE_VENDOR"], java=os.environ["CBUS_CGATE_JAVA"])
-    try:
-        # Match the disposable host these tests were written for: loopback
-        # clients may create, delete and program disposable projects.
-        (service.work / "config/access.txt").write_text("interface 127.0.0.1 Clipsal\n")
-        service.start()
-    except BaseException as error:
-        _start_error = error
-        raise
-    _service = service
+    last_error = None
+    for _ in range(3):
+        service = LocalCGate(os.environ["CBUS_LOCAL_CGATE_VENDOR"], java=os.environ["CBUS_CGATE_JAVA"])
+        try:
+            # Match the disposable host these tests were written for: loopback
+            # clients may create, delete and program disposable projects.
+            (service.work / "config/access.txt").write_text("interface 127.0.0.1 Clipsal\n")
+            service.start()
+            # Listener ownership alone does not prove the command greeting is
+            # ready on a heavily scheduled host. Probe the fresh process on a
+            # separate connection before sharing it across test modules.
+            with CGateClient("127.0.0.1", service.port, timeout=60) as probe:
+                if not (probe.greeting or "").startswith("201 "):
+                    raise RuntimeError("Owned native C-Gate did not publish a 201 greeting")
+        except BaseException as error:
+            service._cleanup_preserving(error)
+            last_error = error
+            continue
+        _service = service
+        break
+    else:
+        _start_error = last_error
+        raise last_error or RuntimeError("Owned native C-Gate did not become ready")
     os.environ["CBUS_CGATE_TEST_HOST"] = "127.0.0.1"
     os.environ["CBUS_CGATE_TEST_PORT"] = str(service.port)
     for name, value in LOOPBACK_DEFAULTS.items():
