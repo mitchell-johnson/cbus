@@ -198,6 +198,12 @@ with legacy code pages; decoding the JSON restores the exact Unicode text.
 
 ## Discover a CNI
 
+For a new CNI2, [inspect and configure it by MAC, verify the address and create
+a network](docs/cni-provisioning.md) with the Python encoder and
+`cgate commission-cni`. Use `--scan` to include unit discovery and clock and burden inspection.
+[Password changes and firmware updates](docs/cni-provisioning.md#cni2-maintenance)
+are experimental and have only been tested with simulated devices.
+
 Discover CNI2 and Wiser interfaces with the captured Toolkit-compatible IPv4
 UDP exchange, without opening their TCP service:
 

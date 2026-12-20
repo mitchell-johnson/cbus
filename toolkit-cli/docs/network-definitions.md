@@ -1,5 +1,8 @@
 # Closed network setup and runtime definitions
 
+For a new CNI2, [inspect and configure it by MAC, verify the address and create
+a network](cni-provisioning.md) before opening the interface.
+
 `cbus-toolkit cgate database network-new` creates a network in a loaded project database
 and loads its closed runtime definition. It does not open an interface, discover
 units, save the project or contact C-Bus. Use it through cmqttd or the explicitly

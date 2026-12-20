@@ -1470,6 +1470,8 @@ def build_parser():
         "interface", help="Discover CNI network interfaces and probe local serial PCIs"
     )
     interface_ops = interface.add_subparsers(dest="action", required=True)
+    from .cni_config import register as register_cni_config
+    register_cni_config(interface_ops)
     discover = interface_ops.add_parser(
         "discover-cni", help="Send one captured Toolkit-compatible IPv4 UDP discovery query"
     )
@@ -1590,6 +1592,8 @@ def build_parser():
     cgate.add_argument("--cert", type=Path)
     cgate.add_argument("--key", type=Path)
     cgops = cgate.add_subparsers(dest="action", required=True)
+    from .cni_network import register as register_commission_cni
+    register_commission_cni(cgops)
     p = cgops.add_parser("edlt-labels", help="Read live KEYGL5 labels through cmqttd, without Windows or a second CNI connection")
     label_scope = p.add_mutually_exclusive_group(required=True)
     label_scope.add_argument("address", nargs="?", help="Fully qualified physical unit, e.g. //PROJECT/254/p/5")
@@ -1962,7 +1966,8 @@ def build_parser():
     p.add_argument("address", type=_byte)
     p.add_argument("name")
     p.add_argument("interface_type", choices=("Serial", "Cni", "Bridge"))
-    p.add_argument("interface_address")
+    p.add_argument("interface_address", help="Interface endpoint, or mac:XX:XX:XX:XX:XX:XX with Cni")
+    p.add_argument("--cni-bind", help="Local IPv4 address for resolving a Cni mac: endpoint")
     p = dbop.add_parser("unit-new", help="Create a database unit with vendor defaults, including large-memory units")
     p.add_argument("network", help="Fully qualified network, e.g. //TEST/254")
     p.add_argument("address", type=_byte)
@@ -2980,6 +2985,9 @@ def _cgate(args):
     from .cgate import CGateClient
     timeout = _cgate_timeout(args)
     from .native import _token as _native_token
+    if args.action == "database" and args.remote_action == "network-new":
+        from .cni_config import resolve_network
+        args.interface_address = resolve_network(args)
     if args.action == "unit-reset-hardware" and not args.request:
         planned = f"DO {_native_token(args.address, 'unit address')} ResetHardware"
         return {"operation": "unit-reset-hardware", "planned_command": planned,
@@ -3006,6 +3014,9 @@ def _cgate(args):
             context.load_cert_chain(str(args.cert), str(args.key) if args.key else None)
     elif args.ca or args.cert or args.key:
         raise ValueError("Certificate options require --tls")
+    if args.action == "commission-cni":
+        from .cni_network import run as commission_cni
+        return commission_cni(args, CGateClient, context, timeout)
     if args.action == "repositories":
         from .repositories_cli import run as repository_run
         return repository_run(args, CGateClient, context)
@@ -4361,6 +4372,9 @@ def run(args):
             result = probe_serial_interface(args.port, baud=args.baud, timeout=args.timeout,
                                             setup=args.setup)
             return result, exit_status(result)
+        if args.action in ("inspect-cni", "provision-cni", "verify-cni", "password-cni", "firmware-cni"):
+            from .cni_config import run as run_cni_config
+            return run_cni_config(args)
         if args.action == "discover-cni":
             return discover_cni(
                 bind=args.bind,

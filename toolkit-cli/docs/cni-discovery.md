@@ -1,5 +1,8 @@
 # CNI interface discovery
 
+For a new CNI2, [inspect and configure it by MAC, verify the address and create
+a network](cni-provisioning.md) before opening the interface.
+
 `cbus-toolkit interface discover-cni` performs the read-only IPv4 UDP
 discovery exchange used by CNI2 and Wiser interfaces. It does not need C-Gate,
 open the advertised TCP service, initialize a PCI, or send C-Bus traffic.
