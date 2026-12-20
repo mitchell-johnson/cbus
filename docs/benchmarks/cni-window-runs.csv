@@ -1,0 +1,5 @@
+run,window_cap,cadence_p50_ms,confirmed,observed_transitions,interactive_timeouts,level_timeouts,retries,mqtt_p50_ms,mqtt_p95_ms,mqtt_max_ms
+1,1,511,30,28,0,0,0,296,499,526
+2,4,513,30,26,1,0,2,453,2371,2729
+3,2,512,30,26,1,1,2,469,2464,2817
+4,1,511,30,30,0,0,0,164,448,507

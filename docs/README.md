@@ -2,6 +2,7 @@
 
 The repository contains the Python Toolkit CLI and a Rust workspace for MQTT bridging, protocols, and testing. These documents describe how the components fit together.
 
+- [CNI transmission window benchmark](benchmarks/cni-window.md) compares switching latency, retries and observed transitions across 120 commands.
 - [Toolkit CLI guide](../toolkit-cli/README.md): installation, project editing, commissioning, and detailed command examples.
 - [Toolkit feature status](../toolkit-cli/docs/implementation-status.md): completed functions, device profiles, acceptance evidence, and outstanding parity work.
 - [eDLT selector callbacks](../toolkit-cli/docs/edlt-scene-selector-control.md): complete ordered choice views and explicit retained application, trigger, action and dynamic-label bindings.
