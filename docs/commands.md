@@ -1,6 +1,8 @@
 # Command-line programs
 
-The Python Toolkit CLI and Rust programs are installed independently. Use a program's `--help` output for its option list.
+[Local client smoke test](integration.md#local-smoke-test) · [Decode a packet](wire-protocol.md#follow-one-light) · [Deploy with Compose](operations.md)
+
+The Python Toolkit CLI and Rust programs are installed independently. Most programs list their options with `--help`. The simulator syntax is documented below.
 
 ## cbus-toolkit
 
@@ -44,7 +46,7 @@ cmqttd \
   --broker-port 8883 \
   --tcp 192.168.1.10:10001 \
   --project-file house.cbz \
-  --cbus-network Main Network
+  --cbus-network "Main Network"
 ```
 
 Key option groups:
@@ -104,6 +106,8 @@ The simulator accepts an optional bind address and port as positional arguments:
 ```sh
 cbus-simulator 127.0.0.1 10001
 ```
+
+The default is `127.0.0.1 10001`. The simulator uses positional parsing and has no `--help` mode. For one simulated CAL unit use `--cal-unit 5`. Optional `--cal-local-unit`, repeated `--cal-bridge` (at most six) and `--cal-srchk` require a CAL unit. See [the fixture parser](../rust/cbus-simulator/src/main.rs).
 
 It is intended for protocol development and automated tests. It is not a complete model of physical units.
 

@@ -1,0 +1,7 @@
+records/
+tempo-data/
+.env
+pacing-history.txt
+baseline.txt
+pretrial.txt
+window-history.txt

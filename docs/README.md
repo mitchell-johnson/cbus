@@ -1,5 +1,23 @@
 # Documentation
 
+## Start here
+
+| Task | Read first | Reference |
+| --- | --- | --- |
+| Understand which process owns a connection or a file | [System architecture](architecture.md) | [Configuration](configuration.md) |
+| Decode a capture or follow a lighting command | [Wire protocol](wire-protocol.md) | [Application codecs and limits](protocol.md) |
+| Connect MQTT, Home Assistant or a Python client | [Integration walkthrough](integration.md) | [Command-line programs](commands.md) |
+| Check a C-Gate operation | [Searchable command index](cgate-paths.md) | [Daemon behavior](cmqttd-cgate.md) and [mock behavior](cgate.md) |
+| Install or update Docker on the Mac mini | [Operations and recovery](operations.md) | [Staging rehearsal](deployment-rehearsal.md) |
+| Commission devices or investigate failed changes | [Toolkit workflows](../toolkit-cli/README.md) | [DALI](cgate-dali.md) and [selected serial](rust-selected-serial-routed.md) |
+| Check acceptance | [Status](status.md) | [Tests](testing.md) and [evidence register](../toolkit-cli/docs/parity-register.md#current-result) |
+
+## Reading the evidence
+
+The live guides describe the maintained code. Dated reports retain the counts and results from their own revisions. Some citations in the generated [Toolkit surface census](../toolkit-cli/docs/toolkit-surface.md) and [macro reference](../toolkit-cli/docs/macros.md) point to privately installed help pages under `toolkit-cli/research/vendor/toolkit-help/`. Those pages are absent in a public checkout. Use the committed descriptions and [implementation status](../toolkit-cli/docs/implementation-status.md) without the vendor installation.
+
+## Detailed guides and evidence
+
 The repository contains the Python Toolkit CLI and a Rust workspace for MQTT bridging, protocols, and testing. These documents describe how the components fit together.
 
 - [CNI transmission window benchmark](benchmarks/cni-window.md) compares switching latency, retries and observed transitions across 120 commands.
@@ -16,7 +34,7 @@ The repository contains the Python Toolkit CLI and a Rust workspace for MQTT bri
 - [eDLT automatic Global Programming metadata](../toolkit-cli/docs/edlt-global-image-metadata.md): exact source project/image facts, category copying and independent target preservation.
 - [Functional parity register](../toolkit-cli/docs/parity-register.md): versioned source accounting, obligation/evidence schema, validation rules and evidence-derived completion semantics.
 - [Toolkit executable surface](../toolkit-cli/docs/toolkit-executable-surface.json): sanitized Toolkit 1.18.0 form, control and event inventory with pinned EXE/MAP provenance.
-- [Implementation review and path to 100%](parity-review-and-roadmap.md): independent review, all 40 ledger areas, 59 tracked work items, the first delivery batch and explicit gates to 100% acceptance.
+- [Implementation review and path to 100%](parity-review-and-roadmap.md): independent review, the historical ledger areas, 59 tracked work items, the first delivery batch and explicit gates to 100% acceptance.
 - [Technical findings and evidence index — 30 September 2026](technical-findings-2026-09-30.md): published and queued work, source-recovery corrections, canonical domain contracts, test evidence and remaining acceptance gaps.
 - [Integrated Toolkit controls batch](../toolkit-cli/docs/feature-batch-2026-09-30-toolkit-controls.md): conversion, wireless, DLT, thermostat and documentor functions, firmware codec admission, source/wheel evidence and historical receipt corrections.
 - [IOPE, templates and firmware diagnostics](../toolkit-cli/docs/feature-batch-2026-10-01-iope-templates-recovery.md): controller components, local template stages, lifecycle error projection and focused acceptance.

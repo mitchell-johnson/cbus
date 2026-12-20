@@ -1,5 +1,7 @@
 # Implementation status and outstanding work
 
+For current totals consult the [functional register](parity-register.md#current-result) and [routing index](../../docs/cgate-paths.md). Counts and test results in the dated entries describe those checkpoints.
+
 The [5 October daemon restart acceptance](acceptance/2026-10-05-conversion-daemon-restart/report.md) closes the remaining software restart gap in issue #135. Source and a fresh installed wheel each pass both new public CLI cases: complete and lost-SAVE journals retain their original endpoint/bytes across a fresh daemon, with complete current/saved XML, backup and fresh PP preservation. Focused registration checks pass 181 parents plus 14 subtests; metadata checks pass 157 parents plus 550. The current declaration is 1,123 explicit IDs plus seven whole modules. Mock durability, power-loss, full hosted CI/main merge and broader original/native/hardware parity remain separate; earlier reports below keep their historical scopes.
 
 The [5 October XML and zone batch](acceptance/2026-10-05-conversion-xml-zone-bindings/report.md) adds semantic conversion XML preservation and all 34 prepared thermostat Boolean bindings. A fresh installed wheel passed all 54 new public CLI cases on both Rust services, with no skips/failures; all 397 product files matched and every owned process was cleaned up. The declaration now contains 1,121 explicit IDs plus seven whole modules. This is focused software acceptance; full hosted CI/merge, broader original GUI/native/hardware work and the incomplete global parity census remain separate. Earlier notes below retain their historical scopes.
@@ -554,23 +556,17 @@ operation schemas refuse before connecting. Original automatic binding,
 locale sorting, modal close, asynchronous dispatch and physical rendering
 remain open. The additive `set-name-text` operation keeps its existing policy.
 
-The [functional parity register](parity-register.md) now owns the completion
-decision. Its current generated revision accounts for 22,103 source records,
-including 412 parsed Toolkit forms, 10,102 controls and 1,839 event bindings,
-and 42 provisional umbrella obligations plus 442 provisional C-Gate path
-obligations. Three narrow `SESSION_ID` functions are defined separately,
-giving 487 registered obligations, zero fully accepted obligations and one
-scoped original-differential evidence receipt. The three `SESSION_ID` functions
-have accepted original-differential evidence for an owned IPv4 loopback
-profile that now includes the internal Console row and native CRLF framing;
-implementation remains in progress and physical acceptance is unassessed.
-The separate native client-tag prefix capture remains outside that nine-case
-receipt. See the
-[nine-case comparison](cgate-session-differential.md). These overlapping records are not a
-deduplicated functional denominator.
+The [functional parity register](parity-register.md#current-result) tracks
+22,106 source records and 1,265 overlapping obligations. The obligations
+include 42 historical ledger areas, 445 C-Gate paths, 775 workflow-derived
+items and three defined `SESSION_ID` functions. Four evidence records cover
+the payload and numeric-tag comparisons, the scoped physical applicability
+decision and the help documentation disposition. No obligation has full
+acceptance. See the [command index](../../docs/cgate-paths.md).
+
 Functional percentages remain unavailable until P0 resolves the source records
 into a complete denominator. Its packaged C-Gate
-contract inventory now gives every one of the 431 primary and 11 supplement
+contract inventory now gives every one of the 434 primary and 11 supplement
 paths seven digest-bound axes and a one-to-one source-bound obligation, while
 retaining unresolved selector, target,
 response, effect and acceptance subaxes explicitly. The installed-wheel
@@ -1081,7 +1077,7 @@ These functions have implementation and focused evidence for **KEYGL5 / 5055EDL 
 Research captures below explain the remaining work. The scheduling and supplied-registry integrations now have the focused acceptance listed above; these captures do not establish a new complete acceptance run. Authored probe snapshots are under [research/experiments/2026-09-15](../research/experiments/2026-09-15/README.md); proprietary binaries, large raw runs and VM output remain outside Git.
 
 The [native C-Gate HELP differential](native-cgate-help-differential.md) now
-retains exact HELP-only responses for all 431 maintained command paths from the
+retains exact HELP-only responses for all 431 historically captured command paths from the
 existing Windows guest C-Gate 2.11.10 profile and the target C-Gate 3.4.0 build
 2001 oracle. It pins Toolkit 1.18.0.2754 in the guest, but found no running
 Toolkit GUI process. This is executable command-census evidence only: it adds
@@ -1120,14 +1116,15 @@ the executed cases in every attached passed report. Full completion requires tha
 complete census, defined and applicable
 functional obligations, implementation, and passed evidence for every required
 acceptance dimension. Historical ledger labels are reported separately and
-cannot make the gate pass. The census remains incomplete: the 40 broad and 442
-C-Gate path obligations are provisional, three `SESSION_ID` functions are
-defined, and none is fully accepted, so `--require-complete` returns nonzero.
+cannot make the gate pass. The census remains incomplete. The 42 ledger, 445 C-Gate path
+and 775 workflow-derived obligations are provisional. Three `SESSION_ID`
+functions are defined. None has full acceptance, so `--require-complete`
+returns nonzero.
 The parity-register and coverage tests guard this behavior.
 A physical dimension that needs hardware is `blocked`, not `unassessed` or not
 applicable. It names unavailable fixtures from the
 [hardware fixture matrix](../research/hardware-fixture-matrix.json). All 264
-fixtures are unavailable, so the 234 bus-routed C-Gate path obligations and 29
+fixtures are unavailable, so the 236 bus-routed C-Gate path obligations and 30
 umbrella rows are blocked. `unassessed` means no physical requirement has been
 decided yet. Blocked cases remain in the physical denominator and never count
 as accepted.

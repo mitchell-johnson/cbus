@@ -667,6 +667,11 @@ pub struct PciClient {
 }
 
 impl PciClient {
+    /// Change the adaptive window ceiling. None restores the configured policy.
+    pub fn set_window_limit(&self, cap: Option<usize>) {
+        self.flow.limit(cap);
+    }
+
     pub(crate) fn retire_selected_serial_observation(&self) {
         self.mmi_fault
             .store(true, std::sync::atomic::Ordering::Release);
@@ -1170,6 +1175,7 @@ impl PciClient {
                 st.quarantined_codes.insert(code);
                 continue;
             }
+            flow::signal("cni.confirmation_expired");
             tracing::warn!("confirmation code {:#04x} timed out", code);
             Self::release_confirmation(st, code);
         }
@@ -1250,6 +1256,7 @@ impl PciClient {
                         history.writes.push(progress.clone());
                         to_retry.push((data, progress));
                     } else {
+                        flow::signal("cni.give_up");
                         tracing::warn!(
                             "giving up on confirmation code {:#04x} after {} attempts",
                             code,
@@ -1338,6 +1345,7 @@ impl PciClient {
                 }
             }
         }
+        flow::signal("cni.disconnect");
         tracing::warn!("connection to PCI lost");
         if let Some(client) = client.upgrade() {
             client.request_shutdown();
@@ -1356,6 +1364,9 @@ impl PciClient {
                 }
                 // any confirmation (even success=false) is a response:
                 // it releases the frame's flow-control slot
+                if !success {
+                    flow::signal("cni.negative_ack");
+                }
                 self.flow.ack(AckSignal::Confirmation(code));
             }
             Packet::PciError => {

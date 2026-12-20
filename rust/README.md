@@ -1,5 +1,7 @@
 # Rust workspace
 
+[System architecture](../docs/architecture.md) · [Wire protocol](../docs/wire-protocol.md) · [Integration](../docs/integration.md) · [Command index](../docs/cgate-paths.md) · [Docker operations](../docs/operations.md)
+
 This directory contains the Rust MQTT bridge, protocol libraries, inspection tools, and test servers. The separate [Python Toolkit CLI](../toolkit-cli/README.md) provides project editing and commissioning workflows, including a client for this workspace's `cgate-mock`.
 
 | Crate | Kind | Purpose |

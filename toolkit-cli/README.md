@@ -1,5 +1,7 @@
 # Python C-Bus Toolkit CLI
 
+For online use, see [C-Gate clients and MQTT](../docs/integration.md), [command routes and LOGIN](../docs/cgate-paths.md), and the [PCI/CNI wire guide](../docs/wire-protocol.md).
+
 For retained eDLT application, trigger, action and dynamic-label selection, use
 `get-selector-view` and explicit `scene-selector-control` operations within the
 SceneManager or parent transaction commands. Read [callback schemas](docs/edlt-scene-selector-control.md)
@@ -54,7 +56,7 @@ C-Gate 3.4.0.2001**. It does **not yet provide 100% Toolkit parity**. The
 current ledger has **42 areas: 18 implemented, 22 in progress and 2 pending**.
 The simple implemented-row ratio is **18/42 = 42.86%**; it is not an estimate
 of Toolkit functionality. The new [functional parity register](docs/parity-register.md)
-accounts for 22,103 committed source-surface records. That inventory now
+accounts for 22,106 committed source-surface records. That inventory now
 includes 412 parsed Toolkit forms, 10,102 executable controls and 1,839 event
 bindings, but all remain provisional until P0 resolves them into a complete,
 deduplicated functional denominator.
@@ -2475,8 +2477,7 @@ for the exact boundary and uncertain-import handling.
 
 The sibling `rust/cbus-cgate` crate and `cgate-mock` executable recognize every
 command in the supplied C-Gate 3.4 manual and bytecode command registry: 224
-public headings, 268 registered subcommands and 431 unique command paths after
-overlap. Core Toolkit paths have dedicated native-shaped state models; the
+public headings and 268 registered subcommands give 431 paths after overlap. Three additional roots bring the [primary inventory](../docs/cgate-paths.md) to 434. Core Toolkit paths have dedicated native-shaped state models; the
 remaining application, DALI and private families have deterministic stateful
 emulation. The [command coverage record](docs/rust-cgate-command-coverage.md)
 lists the sources, behavior tiers, tests and physical-hardware boundary.

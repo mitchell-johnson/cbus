@@ -48,7 +48,7 @@ pub struct Gateway {
     /// client during the reconnect window.
     pci_generation: watch::Sender<u64>,
     /// Ordered lane for /set commands (FIFO, one at a time).
-    commands: mpsc::UnboundedSender<SetCommand>,
+    commands: mpsc::UnboundedSender<(SetCommand, std::time::Instant)>,
     /// Ordered lane for post-command level readbacks. Kept separate from a
     /// potentially long configured sweep so live commands are re-observed
     /// promptly even while startup discovery is still draining.
@@ -117,14 +117,14 @@ impl Gateway {
     /// readback and status sweeps remain ordered background traffic.
     fn spawn_workers(
         self: Arc<Self>,
-        mut cmd_rx: mpsc::UnboundedReceiver<SetCommand>,
+        mut cmd_rx: mpsc::UnboundedReceiver<(SetCommand, std::time::Instant)>,
         mut readback_rx: mpsc::UnboundedReceiver<CommandReadback>,
         mut sweep_rx: mpsc::UnboundedReceiver<Vec<StatusProbe>>,
     ) {
         let gw = self.clone();
         tokio::spawn(async move {
-            while let Some(cmd) = cmd_rx.recv().await {
-                gw.switch_light(cmd).await;
+            while let Some((cmd, received)) = cmd_rx.recv().await {
+                gw.switch_light(cmd, received).await;
             }
         });
         let gw = self.clone();
@@ -148,7 +148,11 @@ impl Gateway {
         });
         tokio::spawn(async move {
             while let Some(batch) = sweep_rx.recv().await {
-                for (app, block, level_request) in batch {
+                let gap = crate::telemetry::sweep_gap(batch.len());
+                for (index, (app, block, level_request)) in batch.into_iter().enumerate() {
+                    if index > 0 && !gap.is_zero() {
+                        tokio::time::sleep(gap).await;
+                    }
                     let kind = if level_request { "level" } else { "binary" };
                     tracing::info!("requesting {kind} status for app={app} block={block}");
                     if let Err(error) = self
@@ -769,14 +773,18 @@ impl Gateway {
             cmd.brightness,
             cmd.transition
         );
-        if self.commands.send(cmd).is_err() {
+        if self
+            .commands
+            .send((cmd, std::time::Instant::now()))
+            .is_err()
+        {
             tracing::warn!("command worker gone; dropping command");
         }
     }
 
     /// `MqttClient.switchLight`: C-Bus send then MQTT echo
     /// (`cbus_source_addr: null`).
-    async fn switch_light(&self, command: SetCommand) {
+    async fn switch_light(&self, command: SetCommand, received: std::time::Instant) {
         let group_addr = command.group_addr;
         let app_addr = command.app_addr;
         let light_on = command.light_on;
@@ -819,6 +827,7 @@ impl Gateway {
                 // reached the interface. Never replay that command implicitly.
                 "uncertain"
             };
+            crate::telemetry::switch(outcome, received.elapsed());
             tracing::error!(
                 "MQTT lighting delivery {outcome} for app={app_addr} group={group_addr} \
                  state={}: {error}",
@@ -829,6 +838,7 @@ impl Gateway {
             return;
         }
 
+        crate::telemetry::switch("confirmed", received.elapsed());
         // Compatibility echo: this records the requested value only. It does
         // not populate C-Gate's physical cache; the following level request
         // supplies the authoritative observation when the network replies.

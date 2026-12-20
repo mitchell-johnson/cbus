@@ -153,10 +153,51 @@ impl ResponseKind {
 
 // ------------------------------------------------------------ core state
 
+/// Payload-free measurements emitted by the PCI controller.
+pub type Observer = fn(&'static str, &'static str, Duration, usize, usize, Duration);
+static OBSERVER: std::sync::OnceLock<Observer> = std::sync::OnceLock::new();
+
+/// Install once at daemon startup. The callback must never wait on I/O.
+pub fn observe_with(observer: Observer) {
+    let _ = OBSERVER.set(observer);
+}
+
+pub(crate) fn signal(event: &'static str) {
+    if let Some(send) = OBSERVER.get() {
+        send(event, "control", Duration::ZERO, 0, 0, Duration::ZERO);
+    }
+}
+
 struct InFlight {
+    interactive: bool,
+    window: usize,
+    depth: usize,
+    queued: Duration,
     kind: ResponseKind,
     sent_at: Instant,
     deadline: Instant,
+}
+
+impl InFlight {
+    fn measure(&self, event: &'static str, now: Instant) {
+        if let Some(send) = OBSERVER.get() {
+            let kind = match self.kind {
+                ResponseKind::Confirmation(_) if self.interactive => "interactive",
+                ResponseKind::Confirmation(_) => "confirmation",
+                ResponseKind::Report { level: true, .. } => "level",
+                ResponseKind::Report { level: false, .. } => "binary",
+                ResponseKind::Silent => return,
+            };
+            send(
+                event,
+                kind,
+                now - self.sent_at,
+                self.window,
+                self.depth,
+                self.queued,
+            );
+        }
+    }
 }
 
 /// Reason a send is not allowed right now.
@@ -175,6 +216,7 @@ enum Gate {
 /// unit-testable with a simulated clock.
 struct FlowState {
     cfg: FlowConfig,
+    ceiling: usize,
     window: usize,
     in_flight: Vec<InFlight>,
     /// EWMA of the ack latency, seconds.
@@ -192,6 +234,7 @@ struct FlowState {
 impl FlowState {
     fn new(cfg: FlowConfig) -> FlowState {
         FlowState {
+            ceiling: cfg.window_max,
             window: cfg.window_initial,
             ewma: cfg.seed_latency.as_secs_f64(),
             var: 0.0,
@@ -203,6 +246,23 @@ impl FlowState {
             last_send: None,
             collapsed: false,
         }
+    }
+
+    // An operator change never drops outstanding jobs or shortens a busy pause.
+    // A live congestion collapse still requires clean replies to recover.
+    fn limit(&mut self, cap: Option<usize>) {
+        self.ceiling = cap
+            .unwrap_or(self.cfg.window_max)
+            .clamp(self.cfg.window_min, self.cfg.window_max);
+        self.window = if self.collapsed {
+            self.window.min(self.ceiling)
+        } else if cap.is_some() {
+            self.ceiling
+        } else {
+            self.cfg.window_initial.min(self.ceiling)
+        };
+        self.clean_acks = 0;
+        tracing::info!("CNI window limit={} active={}", self.ceiling, self.window);
     }
 
     /// Current per-slot response timeout.
@@ -241,6 +301,10 @@ impl FlowState {
             _ => self.rto(),
         };
         self.in_flight.push(InFlight {
+            interactive: false,
+            window: self.window,
+            depth: 0,
+            queued: Duration::ZERO,
             kind,
             sent_at: now,
             deadline: now + hold,
@@ -267,6 +331,7 @@ impl FlowState {
                     f.kind,
                     now - f.sent_at
                 );
+                f.measure("cni.timeout", now);
                 timeouts += 1;
             }
             false
@@ -287,17 +352,19 @@ impl FlowState {
             return false;
         };
         let f = self.in_flight.remove(idx);
+        f.measure("cni.response", now);
         let sample = (now - f.sent_at).as_secs_f64();
         self.var =
             (1.0 - self.cfg.var_beta) * self.var + self.cfg.var_beta * (sample - self.ewma).abs();
         self.ewma = (1.0 - self.cfg.ewma_alpha) * self.ewma + self.cfg.ewma_alpha * sample;
         self.consecutive_timeouts = 0;
         self.clean_acks += 1;
-        if self.clean_acks >= self.cfg.grow_acks && self.window < self.cfg.window_max {
+        if self.clean_acks >= self.cfg.grow_acks && self.window < self.ceiling {
             self.clean_acks = 0;
             let old = self.window;
             self.window += 1;
             if self.collapsed {
+                signal("cni.recovery");
                 self.collapsed = false;
                 tracing::info!(
                     "flow: window recovering {old} -> {} after {} clean acks; ewma={:.0}ms var={:.0}ms",
@@ -315,6 +382,7 @@ impl FlowState {
 
     /// The PCI reported `!`: pause all sends and collapse the window.
     fn on_pci_error(&mut self, now: Instant) {
+        signal("cni.busy");
         let until = now + self.cfg.error_pause;
         self.paused_until = Some(self.paused_until.map_or(until, |p| p.max(until)));
         self.collapse("PCI cannot accept data (!)");
@@ -325,6 +393,7 @@ impl FlowState {
         if self.window > self.cfg.window_min {
             let old = self.window;
             self.window = self.cfg.window_min;
+            signal("cni.collapse");
             self.collapsed = true;
             tracing::info!(
                 "flow: window collapsed {old} -> {} ({reason}); ewma={:.0}ms var={:.0}ms in_flight={}",
@@ -432,6 +501,7 @@ impl WriteProgress {
 }
 
 struct Job {
+    queued_at: Instant,
     data: Vec<u8>,
     priority: Priority,
     kind: ResponseKind,
@@ -441,6 +511,7 @@ struct Job {
 }
 
 enum FlowEvent {
+    Limit(Option<usize>),
     Ack(AckSignal),
     PciError,
 }
@@ -515,6 +586,7 @@ impl Flow {
     ) -> oneshot::Receiver<std::io::Result<()>> {
         let (done, rx) = oneshot::channel();
         let _ = self.jobs.send(Job {
+            queued_at: Instant::now(),
             data,
             priority,
             kind,
@@ -538,6 +610,7 @@ impl Flow {
     ) -> oneshot::Receiver<std::io::Result<()>> {
         let (done, rx) = oneshot::channel();
         let _ = self.jobs.send(Job {
+            queued_at: Instant::now(),
             data,
             priority: Priority::Command,
             kind: ResponseKind::Silent,
@@ -546,6 +619,10 @@ impl Flow {
             progress,
         });
         rx
+    }
+
+    pub(crate) fn limit(&self, cap: Option<usize>) {
+        let _ = self.events.send(FlowEvent::Limit(cap));
     }
 
     /// Feed an observed device response (confirmation or status report).
@@ -598,6 +675,7 @@ async fn run<W>(
         // together with background frames still outranks them.
         while let Ok(evt) = events_rx.try_recv() {
             match evt {
+                FlowEvent::Limit(cap) => st.limit(cap),
                 FlowEvent::Ack(sig) => {
                     st.on_ack(&sig, Instant::now());
                 }
@@ -613,6 +691,7 @@ async fn run<W>(
 
         // Retransmits first (oldest traffic), then commands, then
         // background; FIFO within each queue.
+        let depth = commands.len() + background.len() + unwindowed.len();
         let lane = if !unwindowed.is_empty() {
             Some(&mut unwindowed)
         } else if !commands.is_empty() {
@@ -676,7 +755,13 @@ async fn run<W>(
                             let sent = Instant::now();
                             if job.windowed {
                                 st.record_send(job.kind, sent);
+                                if let Some(slot) = st.in_flight.last_mut() {
+                                    slot.queued = sent - job.queued_at;
+                                    slot.depth = depth;
+                                    slot.interactive = job.priority == Priority::Command;
+                                }
                             } else {
+                                signal("cni.retry");
                                 st.record_raw_send(sent);
                             }
                             let _ = job.done.send(Ok(()));
@@ -707,6 +792,7 @@ async fn run<W>(
                 None => break,
             },
             evt = events_rx.recv() => match evt {
+                Some(FlowEvent::Limit(cap)) => st.limit(cap),
                 Some(FlowEvent::Ack(sig)) => {
                     st.on_ack(&sig, Instant::now());
                 }
@@ -737,6 +823,31 @@ mod tests {
     }
 
     const MS: Duration = Duration::from_millis(1);
+
+    #[test]
+    fn runtime_limit_drains_existing_slots_and_preserves_busy_recovery() {
+        let mut st = state();
+        let at = t0();
+        st.record_send(ResponseKind::Confirmation(1), at);
+        st.record_send(ResponseKind::Confirmation(2), at);
+        st.limit(Some(1));
+        assert!(st.on_ack(&AckSignal::Confirmation(1), at + 100 * MS));
+        assert!(matches!(st.gate(true, at + 101 * MS), Gate::Window));
+        assert!(st.on_ack(&AckSignal::Confirmation(2), at + 200 * MS));
+        for i in 1..=12 {
+            st.record_send(ResponseKind::Confirmation(3), at + i * 300 * MS);
+            st.on_ack(&AckSignal::Confirmation(3), at + (i * 300 + 100) * MS);
+        }
+        assert_eq!(st.window, 1);
+        st.limit(Some(4));
+        assert_eq!(st.window, 4);
+        st.on_pci_error(at + 4000 * MS);
+        st.limit(Some(2));
+        assert_eq!(st.window, 1);
+        assert!(matches!(st.gate(true, at + 4100 * MS), Gate::Until(_)));
+        st.limit(None);
+        assert_eq!(st.ceiling, 4);
+    }
 
     // ------------------------------------------------------- core: window
 

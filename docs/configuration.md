@@ -24,7 +24,7 @@ TLS is enabled unless `--broker-disable-tls` is set. With the default port value
 
 ## Labels and network selection
 
-Use `--project-file project.cbz` or a bare project XML file for human-readable labels. Use `--cbus-network Main Network` when the project contains multiple networks. Without a project file, address-derived labels are used.
+Use `--project-file project.cbz` or a bare project XML file for human-readable labels. Use `--cbus-network "Main Network"` when the project contains multiple networks. Without a project file, address-derived labels are used.
 
 ## Time and status
 
@@ -50,17 +50,54 @@ unit specifications belong only in the ignored `cmqttd_config/` build context
 for that local image and must be removed from any temporary clean worktree
 after the build.
 
-Optional container files live in `cmqttd_config/`:
+### Build inputs and runtime mounts
 
-- `project.cbz`
-- `auth`
-- `certificates/`
-- `client.pem` and `client.key`
-- `unitspec/` containing privately installed decoded C-Gate unit specifications
+The [Docker build filter](../.dockerignore) admits `cmqttd_config/project.cbz`,
+`cmqttd_config/unitspec/` and the directory README. The [Dockerfile](../Dockerfile)
+copies those inputs to `/etc/cmqttd`. Rebuild after changing a copied file.
+Keep images and build caches containing site data private. A runtime mount
+can replace an individual path without rebuilding.
 
-These files are excluded from Git. The Docker build copies any that exist locally into `/etc/cmqttd`. Rebuild the image after changing copied files, or mount them into `/etc/cmqttd` at runtime.
+Mount credentials read-only. The following optional `compose.override.yaml`
+fragment assumes each source exists. Include only the entries needed by your
+broker or listener. Use `docker compose -f docker-compose.yml -f compose.override.yaml`
+consistently if using these filenames. Preserve the existing state volume.
+Mounting a directory over all of `/etc/cmqttd` hides the built-in project and specs.
 
-The entrypoint maps environment variables to `cmqttd` options. `MQTT_USE_TLS=1` enables TLS, `CBUS_TIMESYNC` sets the synchronization interval, `CBUS_STATUS_RESYNC` sets the status interval, `CBUS_CLOCK=0` disables clock replies, and `CMQTTD_CBUS_NETWORK` selects a project network. The daemon runs as PID 1 so Docker stop signals reach it directly.
+```yaml
+services:
+  cbus:
+    volumes:
+      - ./cmqttd_config/auth:/etc/cmqttd/auth:ro
+      - ./cmqttd_config/certificates:/etc/cmqttd/certificates:ro
+      - ./cmqttd_config/client.pem:/etc/cmqttd/client.pem:ro
+      - ./cmqttd_config/client.key:/etc/cmqttd/client.key:ro
+      - ./cmqttd_config/cgate-auth:/etc/cmqttd/cgate-auth:ro
+      - ./cmqttd_config/cgate-server.pem:/etc/cmqttd/cgate-server.pem:ro
+      - ./cmqttd_config/cgate-server.key:/etc/cmqttd/cgate-server.key:ro
+      - ./cmqttd_config/cgate-client-ca.pem:/etc/cmqttd/cgate-client-ca.pem:ro
+```
+
+### Entrypoint settings
+
+| Variable | Meaning when using the supplied entrypoint |
+| --- | --- |
+| `MQTT_SERVER`, `MQTT_PORT` | Broker host and optional port. Omit the port to select it by TLS mode |
+| `MQTT_USE_TLS` | Defaults to 1. The example environment explicitly selects plaintext on 1883. For TLS change both settings or omit the port |
+| `CNI_ADDR`, `SERIAL_PORT` | TCP host and port, or a serial path inside the container. Set only one. Serial takes precedence and requires a device mapping supported by the Docker host |
+| `CMQTTD_CBUS_NETWORK` | Network display name. For multiple words supply a single environment value |
+| `CBUS_TIMESYNC`, `CBUS_STATUS_RESYNC` | Seconds, each defaults to 300. Zero disables the corresponding periodic task |
+| `CBUS_CLOCK` | 1 responds to clock requests, 0 disables responses |
+| `CMQTTD_VERBOSITY`, `TZ` | Log verbosity and container time zone |
+| `CMQTTD_CGATE_BIND` | Compose defaults to `0.0.0.0:20023` inside the container. Set `off` for MQTT only |
+| `CMQTTD_CGATE_STATE` | Compose sets `/var/lib/cmqttd/cgate.json`. Keep the enclosing directory persistent |
+
+See the [entrypoint](../entrypoint-cmqttd.sh) and [Docker update procedure](operations.md).
+For serial deployments, setting the path alone cannot pass a host device into a
+container. The supplied Compose file has no `devices` entry. Verify device
+access on your Docker platform or use a reachable CNI.
+
+The daemon runs as PID 1 so Docker stop signals reach it directly.
 
 When `CMQTTD_CGATE_BIND` enables the embedded C-Gate listener, the container
 also recognizes these mounted files:

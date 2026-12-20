@@ -1,5 +1,9 @@
 # Implementation status
 
+[Command index](cgate-paths.md) · [Current evidence register](../toolkit-cli/docs/parity-register.md#current-result) · [Deployment record](operations.md#deployment-record)
+
+The 434 primary paths and 11 supplements cover 445 contracts. Each still has a partial implementation-acceptance axis. The separate Java registration check covers 108 literal roots. The daemon recognizes them all, including the [five additional handlers](cmqttd-cgate.md#extra-java-handlers-in-cmqttd). Neither count certifies behavior on every device. The historical 431-topic HELP capture and 431 handler-role observations measure different properties.
+
 ## Maintained scope
 
 The maintained applications are the Python Toolkit CLI in `toolkit-cli/` and the Rust workspace in `rust/`. The older Python MQTT/protocol implementation, migration harness, and standalone ESP32 firmware are retired.
@@ -23,10 +27,10 @@ Full Toolkit parity remains unfinished. The ledger records 42 feature areas: 18 
 | Unit interrogation | Implemented | Unit discovery and CAL identify/recall queries over a TCP CNI |
 | Selected-serial plan verify/apply | Implemented for the strict two-known-serial source-255 scope | Read-only classification plus fresh-before/option-66 gated one-shot apply on one shared PCI connection, durable exclusive recovery journal, no automatic address-command replay within an attempt, and independent post-send verify. The canonical fingerprint is process-local; cross-process safety depends on preserving one stable exclusive journal path, and different paths are not globally deduplicated. Confirmed read probes may retry. Scripted loopback evidence does not establish hardware compatibility, movement cause, or persistence |
 | PCI simulator | Implemented as a development test double | Connection startup, local echo, interface options, confirmations, selected SAL handling, and status responses |
-| C-Gate command surface | Complete inventory coverage | 224 public manual headings plus 268 registered command paths, 431 unique paths |
+| C-Gate command surface | Complete inventory coverage | 224 manual headings and 268 registrations overlap in 61 places. Three more recovered names give 434 unique primary paths |
 | C-Gate core state | Stateful | Project, database, network, unit, level, event, lock, session, and programming-session workflows |
 | C-Gate specialist families | Deterministic model | All registered commands dispatch; specialist or hardware-facing operations return stable in-memory results rather than controlling physical equipment |
-| Embedded physical C-Gate | All primary inventory paths routed; compatibility acceptance in progress | The 431-row matrix is **230 physical, 199 local/session, 0 blanket fail-closed 502, and 2 native-obsolete**; all **429/429 non-obsolete** paths have a primary route (100% command-path routing). Persistent database and confirmed application/DALI/network paths share MQTT's interface; PROGRAMMER and DEPLOY_QUEUE execute PP/DALI work with first-fault termination and explicit-only retry. PP WRITE_PATCH executes the strict controlled-FILE manifest. Repository selection/repair, portable transforms, ACCESS_CONTROL and exact parent help are implemented. `full_cgate_compatibility` stays false for selector-specific refusals, private vendor formats, device/topology/timing limits, and incomplete hardware acceptance. |
+| Embedded physical C-Gate | All primary inventory paths routed; compatibility acceptance in progress | The 434-row matrix is **232 physical, 200 local/session, 0 blanket fail-closed 502, and 2 native-obsolete**; all **432/432 non-obsolete** paths have a primary route (100% command-path routing). Persistent database and confirmed application/DALI/network paths share MQTT's interface; PROGRAMMER and DEPLOY_QUEUE execute PP/DALI work with first-fault termination and explicit-only retry. PP WRITE_PATCH executes the strict controlled-FILE manifest. Repository selection/repair, portable transforms, ACCESS_CONTROL and exact parent help are implemented. `full_cgate_compatibility` stays false for selector-specific refusals, private vendor formats, device/topology/timing limits, and incomplete hardware acceptance. |
 | Test infrastructure | Implemented | Compatibility vectors, generated per-vector tests, property tests, in-process MQTT broker, scripted PCI, full-system tests, formatting and lint gates |
 | Container image | Implemented | Builds and ships `cmqttd`, `cbus-tools`, `cbus-simulator`, and `cgate-mock` |
 

@@ -154,7 +154,10 @@ async fn cbus_event_pump(
                     // Every cached observation was invalidated on transport
                     // loss. Force a fresh configured sweep instead of relying
                     // on the startup-only deduplication or a later timer.
+                    telemetry::load_pacing().await;
+                    telemetry::event("cni.resync");
                     gw.queue_configured_status_requests(true);
+                    telemetry::event("cni.reconnect");
                     tracing::info!("reconnected; MQTT bridge re-bound");
                 }
                 Err(e) => {
@@ -168,10 +171,12 @@ async fn cbus_event_pump(
     }
 }
 
+mod telemetry;
 #[tokio::main]
 async fn main() {
     let opts = Options::parse();
     setup::init_logging(&opts);
+    let _telemetry = telemetry::init();
 
     let labels = setup::load_labels(&opts);
     // Validate local MQTT/TLS inputs before opening or resetting a PCI. A
@@ -357,6 +362,8 @@ async fn main() {
     }
     let gateway = Gateway::new(client.clone(), pci, labels, opts.no_clock);
 
+    telemetry::watch_window(gateway.clone());
+
     // timesync loop (every -T seconds); 0 disables
     if opts.timesync > 0 {
         let gw = gateway.clone();
@@ -378,6 +385,8 @@ async fn main() {
             loop {
                 tokio::time::sleep(Duration::from_secs(freq)).await;
                 tracing::info!("queueing periodic C-Bus status resync");
+                telemetry::load_pacing().await;
+                telemetry::event("cni.resync");
                 gw.queue_configured_status_requests(true);
             }
         });

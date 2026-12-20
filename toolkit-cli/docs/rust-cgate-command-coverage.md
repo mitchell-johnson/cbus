@@ -1,7 +1,6 @@
 # Rust C-Gate command coverage
 
-The Rust `cbus-cgate` crate has complete command-name coverage for the supplied
-C-Gate 3.4 build. Its inventory combines two independent sources:
+The [Rust routing index](../../docs/cgate-paths.md) combines two original sources and later handler registrations.
 
 - all **224** headings in section 4.5 of the 2024 C-Gate 3.4 manual; and
 - all **268** subcommand registrations recovered from the supplied C-Gate
@@ -9,7 +8,10 @@ C-Gate 3.4 build. Its inventory combines two independent sources:
   `PROGRAMMER`, `DEPLOY_QUEUE`, `EVENT_CHANNEL`, `TRANSFORM`, `ACCESS`, and
   `REPOSITORY`.
 
-The sources overlap in 61 places and define **431 unique command paths**. The
+The sources overlap in 61 places and define 431 unique paths. `ID`, `SEND`
+and `START_BACKGROUND_JOB` bring the primary inventory to **434 paths**.
+The 11 supplemental paths and the [Java root-name census](../../docs/cmqttd-cgate.md#java-registrations-outside-the-maintained-matrix)
+are tracked separately. The
 manual PDF has SHA-256
 `812f84b0206b8714e6780b80ea5dfe6347357530aa899f6aecc0f7da8f44c97b`; the
 audited C-Gate jar has SHA-256
@@ -49,7 +51,7 @@ files, access entries, database snapshots and shutdown confirmation are also
 process-local; `SHUTDOWN` confirms the modeled operation but deliberately does
 not kill the test server. The separate Rust service embedded in `cmqttd`
 implements the physical and durable-local routes in the
-[cmqttd replacement ledger](../../docs/cmqttd-cgate.md). All 429 non-obsolete
+[cmqttd replacement ledger](../../docs/cmqttd-cgate.md). All 432 non-obsolete
 primary inventory paths are routed there, but a routed path can still reject an
 unsupported selector and cannot by itself prove a physical device effect.
 
@@ -169,14 +171,14 @@ commit and rollback behavior.
 
 Fourteen family roots now reproduce the exact retained C-Gate 3.4 help
 envelopes for bare, literal `?`, and `HELP` forms. Nine of those roots are in
-the 431-path inventory (`CGL`, `CLOCK`, `ENABLE`, `EREPORT`, `LIGHTING`,
+the original 431-path inventory (`CGL`, `CLOCK`, `ENABLE`, `EREPORT`, `LIGHTING`,
 `SHORTMESSAGE`, `TEMPERATURE`, `TEST_SPAM`, and `TRIGGER`). The other five
 parent roots are pinned in the separate supplement. These local help endpoints
 do not change any child command's capability class. Together with the NET
 lifecycle, deploy-queue, remaining-application, legacy-database, catalogue,
 calculator, bounded CGL, and general-object tranches, the matrix now contains
-**230 physical, 199 local/session, 0 blanket fail-closed, and 2 obsolete paths**.
-The obsolete rows are `NET CHECK_UNRAVEL` and `NET STATE_INTERVAL`; all 429
+**232 physical, 200 local/session, 0 blanket fail-closed, and 2 obsolete paths**.
+The obsolete rows are `NET CHECK_UNRAVEL` and `NET STATE_INTERVAL`; all 432
 non-obsolete primary paths are routed, and the separate rejected class is empty.
 `CMQTT CAPABILITIES` reports
 `full_cgate_command_path_coverage: true` and
@@ -200,7 +202,7 @@ complete routed readback. A changed `ncc` session then performs the routed
 C-Bus 3 Save-to-NVM EXECUTE/POLL sequence with exact route, unit, group and
 operation correlation. Its availability is advertised separately as
 `physical_pp_routed_nvm_commit`. This
-narrows a selector boundary without changing the 431-path command inventory or
+narrows a selector boundary without changing the original 431-path command inventory or
 the false full compatibility flag.
 
 The embedded endpoint also implements the native general object and discovery

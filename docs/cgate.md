@@ -1,5 +1,7 @@
 # C-Gate compatibility
 
+For [client sessions](integration.md#c-gate-command-clients), [command routing and LOGIN](cgate-paths.md) or [the five additional daemon handlers](cmqttd-cgate.md#extra-java-handlers-in-cmqttd), use the linked service references.
+
 For the physical C-Gate service embedded in `cmqttd`, see [supported operations
 and replacement status](cmqttd-cgate.md). It shares the real CNI with MQTT and
 provides persistent local/session behavior plus the guarded direct and

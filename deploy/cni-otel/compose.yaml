@@ -1,0 +1,39 @@
+name: cbus-otel
+services:
+  tempo:
+    image: grafana/tempo:2.9.0
+    command: ["-config.file=/etc/tempo.yaml"]
+    restart: unless-stopped
+    user: "${CNI_UID:-501}:${CNI_GID:-20}"
+    mem_limit: 512m
+    environment:
+      GOMEMLIMIT: 360MiB
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml:ro
+      - ./tempo-data:/data
+    ports:
+      - "127.0.0.1:13200:3200"
+    logging: &logs
+      driver: local
+      options: {max-size: "5m", max-file: "3"}
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.145.0
+    command: ["--config=/etc/collector.yaml"]
+    depends_on: [tempo]
+    restart: unless-stopped
+    user: "${CNI_UID:-501}:${CNI_GID:-20}"
+    mem_limit: 192m
+    environment:
+      GOMEMLIMIT: 128MiB
+    networks:
+      default: {}
+      cbus:
+        aliases: [cni-collector]
+    volumes:
+      - ./collector.yaml:/etc/collector.yaml:ro
+      - ./records:/records
+    logging: *logs
+networks:
+  cbus:
+    external: true
+    name: cbus_default

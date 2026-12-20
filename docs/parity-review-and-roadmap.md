@@ -1,5 +1,7 @@
 # Implementation review and execution plan to 100%
 
+**Scope of this review.** Counts in the dated delivery batches describe their original checkpoints. For current counts use the [generated routing index](cgate-paths.md), [status](status.md) and [functional register](../toolkit-cli/docs/parity-register.md#current-result).
+
 Reviewed 27 September 2026 against published commit
 [`84cb7bba48f51236e2efb835fbe01f3eeffa74d8`](https://github.com/mitchell-johnson/cbus/commit/84cb7bba48f51236e2efb835fbe01f3eeffa74d8).
 Target: **C-Bus Toolkit 1.18.0.2754 and C-Gate 3.4.0.2001**.

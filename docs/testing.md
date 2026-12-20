@@ -1,5 +1,7 @@
 # Testing and development
 
+For a local [client smoke test](integration.md#local-smoke-test) and [frame decode](wire-protocol.md#follow-one-light) no CNI is required. After changing the packaged C-Gate contracts, regenerate the [command index](cgate-paths.md) with `python3 docs/build_cgate_index.py` from the repository root. Use `python3 docs/build_cgate_index.py --check` to verify it. Test deployment changes against the [isolated staging stack](deployment-rehearsal.md).
+
 ## Rust checks
 
 Run the Rust gates from `rust/`:

@@ -73,7 +73,7 @@ it preserves the native quiet duration without claiming identical total
 deadline behavior. Explicitly changing `quiet_period` is supported and recorded
 as `timing.vendor_quiet_period=false` when it differs from two seconds. The
 [source evidence](duplicate-discovery-source-evidence.json) and
-[timing audit](selected-serial-addressing-research.md#proposed-separate-collector-and-transport-api)
+[timing audit](selected-serial-addressing-research.md#historical-proposal-for-a-separate-collector-and-transport-api)
 identify the original classes and bytecode checks.
 
 A matching reply must contain exactly one twelve-byte IDENTIFY4 CAL. Remote

@@ -339,14 +339,14 @@ exact obligation and dimension.
 Each C-Gate path obligation has a stable `cgate-path:` ID derived from its
 command path, a `source_scope_item_id`, the exact packaged contract ID and
 digest, and an explicit mapping to the `cgate-command-transport` ledger row.
-The validator requires one and only one such obligation for each of the 431
+The validator requires one and only one such obligation for each of the 434
 primary and 11 supplement path scope items; missing, duplicate, swapped and
 orphaned mappings fail. These path obligations keep implementation status,
 original-differential acceptance, physical acceptance and applicability in
 separate fields. All are currently provisional and `in_progress`: a reachable
 dispatch route is known, but complete selector/state/effect behavior is not
 accepted. Original acceptance remains `unassessed`. Physical acceptance is
-`blocked` for the 234 bus-routed paths, by their interface, reference-network,
+`blocked` for the 236 bus-routed paths, by their interface, reference-network,
 bridge-topology and device fixtures, and `unassessed` for local paths.
 Applicability remains `unresolved`, and no evidence receipt is attributed to
 them.
@@ -370,8 +370,8 @@ verifies that this owned loopback profile has no bus-I/O boundary and records
 applicability decision, not a physical-device test. Broader applicability
 remains unresolved. TLS, non-loopback
 peers, ACCESS/LOGIN variants and broader response/event behavior remain open.
-The pilot raises the register to 484 obligations, with 3 defined and 0 fully
-accepted. `census_complete` and functional percentages remain false/null.
+At that checkpoint the pilot raised the register to 484 obligations, with 3 defined and 0 fully
+accepted. See the [current result](#current-result) for the expanded register. `census_complete` and functional percentages remain false/null.
 
 A scope record can use `nonfunctional_with_evidence` only when one of its
 `evidence_ids` names a passed receipt containing
@@ -418,9 +418,9 @@ declarative model arities that have native observations and record the one
 contradiction, `AUDIO OUTPUT_ERROR_CODE` with a Z form, in
 `native_application_fixture_adapters`.
 
-The current inventory resolves the command path for all 442 paths, connection
-and recovery-mode behavior for all 442, peer access policy for all 442, and the
-optional programming LOGIN gate for 398. Forty-four programming-gate rows
+The current inventory resolves the command path for all 445 paths, connection
+and recovery-mode behavior for all 445, peer access policy for all 445, and the
+optional programming LOGIN gate for 401. Forty-four programming-gate rows
 remain invocation-dependent. The five TELEPHONY leaves have an observed
 `Operate` entry floor on absent objects, while later permission for configured
 targets and successful physical delivery remains unresolved.
@@ -485,9 +485,9 @@ reconciled with the production parser. Across all paths, five argument-arity
 subaxes, three value domains, five full session-state axes, five target-form
 axes and nine state-effect subaxes are now resolved; the other 437 target-form
 axes and 433 command-specific effect subaxes remain open. Response framing is
-resolved for all 442, but full response/event axes only for the two comment
+resolved for all 445, but full response/event axes only for the two comment
 forms. Routing and physical-I/O boundaries, endpoint routes and native
-obsolescence statuses are resolved for all 442. All 442 functional-acceptance
+obsolescence statuses are resolved for all 445. All 445 functional-acceptance
 subaxes remain unresolved. These are contract-census facts, not acceptance
 evidence.
 

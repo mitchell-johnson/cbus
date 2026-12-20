@@ -9,13 +9,24 @@ This repository has two main applications:
 
 The Rust workspace also provides protocol tools, a PCI simulator, and a C-Gate compatibility server for development and testing. Install the application you need; the Python CLI and Rust bridge can be used independently.
 
+## Documentation
+
+Start with the [system diagram](docs/architecture.md) and [documentation index](docs/README.md).
+Follow a [packet from host to bus](docs/wire-protocol.md), [connect Home Assistant and C-Gate clients](docs/integration.md),
+[look up any inventoried command](docs/cgate-paths.md) or [update and recover a Docker installation](docs/operations.md).
+
 ## Compatibility at a glance
 
 | Product | Compatibility measure | Current state |
 | --- | --- | --- |
-| `cbus-toolkit` | Toolkit 1.18.0.2754 / C-Gate 3.4.0.2001 workflow parity | The evidence register has **22,103 provisional source records**, a scoped original-differential receipt and three source-bound physical-applicability decisions for `SESSION_ID`, and **zero fully accepted obligations**. Its functional denominator is incomplete, so the functionality percentage is unavailable. The 42-area ledger records 18 implemented, 22 in progress and 2 pending; **18/42 = 42.86%** measures only those broad rows. |
-| `cmqttd --cgate-bind` | Primary routing for the maintained C-Gate command inventory | **431 paths: 230 physical, 199 local/session, 0 blanket fail-closed 502, and 2 native-obsolete.** All **429/429 non-obsolete** primary paths are routed (100% command-path routing) and `full_cgate_command_path_coverage` is `true`. `full_cgate_compatibility` remains `false` because selector-specific, vendor-format, device/topology/timing, and physical-acceptance boundaries remain. |
-| `cgate-mock` | In-memory C-Gate command surface | All **431** maintained paths parse and dispatch with deterministic protocol-shaped behavior. It does not provide persistent vendor storage, physical C-Bus effects, or device timing. |
+| `cbus-toolkit` | Toolkit 1.18.0.2754 / C-Gate 3.4.0.2001 workflow parity | The evidence register has **22,106 source records**, four evidence records covering scoped `SESSION_ID` comparisons, physical applicability and help documentation, and **zero fully accepted obligations**. Its functional denominator is incomplete, so the functionality percentage is unavailable. The 42-area ledger records 18 implemented, 22 in progress and 2 pending; **18/42 = 42.86%** measures only those broad rows. |
+| `cmqttd --cgate-bind` | Primary routing for the maintained C-Gate command inventory | **434 paths: 232 physical, 200 local/session, 0 blanket fail-closed 502, and 2 native-obsolete.** All **432/432 non-obsolete** primary paths are routed (100% command-path routing) and `full_cgate_command_path_coverage` is `true`. `full_cgate_compatibility` remains `false` because selector-specific, vendor-format, device/topology/timing, and physical-acceptance boundaries remain. |
+| `cgate-mock` | In-memory C-Gate command surface | All **434** maintained paths parse and dispatch with deterministic protocol-shaped behavior. It does not provide persistent vendor storage, physical C-Bus effects, or device timing. |
+
+The daemon also recognizes all 108 literal Java root names found in the archived sources.
+They overlap the path inventory. [Additional handlers](docs/cmqttd-cgate.md#extra-java-handlers-in-cmqttd)
+include `CI`, `DEBUG`, `STORE`, `SAVE_TO_NVM` and `TEST_RESPONSE`.
+The [coverage report](docs/status.md) separates recognition, routing and verified behavior.
 
 Raw `cgate exec` and `cgate run` can forward the command surface exposed by the selected server. That reach does not create a typed Toolkit workflow, reproduce Toolkit GUI state, prove native-server semantics, or verify a physical effect.
 
@@ -569,10 +580,10 @@ The second form checks every recorded evidence artifact against a trusted
 Toolkit source checkout; the first reports packaged declarations and cannot
 pass the final gate without that byte verification.
 Completion is now derived from the packaged [functional parity register](toolkit-cli/docs/parity-register.md),
-which accounts for 22,103 committed source-surface records, including 412
+which accounts for 22,106 committed source-surface records, including 412
 parsed Toolkit forms, 10,102 executable controls and 1,839 event bindings, but
 keeps functional percentages unavailable until they are resolved into a
-complete denominator. Its generated C-Gate contract inventory maps all 431
+complete denominator. Its generated C-Gate contract inventory maps all 434
 primary and 11 supplement paths across selector, session, target,
 authorization, response/event, effect/routing and acceptance axes. Unresolved
 subaxes stay explicit and prevent routed command coverage from being reported
@@ -1014,7 +1025,7 @@ When the optional C-Gate authentication gate is enabled, NEW and
 BROADCAST_EVENT require an authenticated session.
 
 **All maintained non-obsolete C-Gate command paths now have a primary route.**
-The executable inventory contains 431 paths: 230 physical, 199 local/session,
+The executable inventory contains 434 paths: 232 physical, 200 local/session,
 zero blanket `FailClosed502` paths, and the two native-obsolete `NET
 CHECK_UNRAVEL` and `NET STATE_INTERVAL` paths. This closes command-path routing;
 it does not make `full_cgate_compatibility` true. Individual handlers still
@@ -1133,7 +1144,7 @@ cbus-toolkit cgate --host 127.0.0.1 --port 20033 project new DEMO
 cbus-toolkit cgate --host 127.0.0.1 --port 20033 project list
 ```
 
-`cgate-mock` implements all **431 unique command paths** in the maintained C-Gate inventory. It supports shared project state, per-client project selection, tagged replies, events, and programming sessions. This is complete command coverage in an in-memory test server; it does not establish full Toolkit workflow parity or physical-device behavior. State is lost when the server stops. See [C-Gate compatibility](docs/cgate.md).
+`cgate-mock` implements all **434 unique command paths** in the maintained C-Gate inventory. It supports shared project state, per-client project selection, tagged replies, events, and programming sessions. This is complete command coverage in an in-memory test server; it does not establish full Toolkit workflow parity or physical-device behavior. State is lost when the server stops. See [C-Gate compatibility](docs/cgate.md).
 
 For a PCI/CNI test endpoint, run `rust/target/release/cbus-simulator 127.0.0.1 10001`. This is a separate protocol from C-Gate: point PCI clients at the simulator and C-Gate clients at `cgate-mock`.
 

@@ -1,5 +1,7 @@
 # Protocol and data formats
 
+Read the [wire guide](wire-protocol.md) for a worked frame, byte layouts, addressing, rate table, report decoding and programming replies. See [integration](integration.md) for the MQTT and C-Gate contracts. This page covers application-specific details, discovery and routing.
+
 ## C-Bus packets
 
 `cbus-protocol` models point-to-multipoint, point-to-point, routed point-to-point-to-multipoint, device-management, reset, confirmation, error, and special packet forms. It includes CAL identify, recall, reply, and extended messages; lighting, Air-Conditioning, Media Transport, Audio, Security, Measurement, Identify, Short Message, Error Reporting, Access Control, clock, enable, temperature, and status-request SALs; binary and Manchester status reports; checksum helpers; ramp-rate conversion; and stable packet JSON.

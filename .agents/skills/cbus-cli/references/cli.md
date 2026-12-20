@@ -627,7 +627,7 @@ native combined Network/Unit readback. It does not contact a C-Gate listener.
 
 ## Docker
 
-Copy `.env.example` to `.env`, set the broker plus either a CNI or serial endpoint, then run `docker compose up --build`. Docker uses host networking. Project backups, authentication files, and certificates in `cmqttd_config/` are site-specific ignored files; do not commit or expose them.
+Copy `.env.example` to `.env`, set the broker plus either a CNI or serial endpoint, then run `docker compose up --build`. Compose uses a private bridge network and publishes 20023 and 20024 on host loopback. Mount authentication files and certificates read-only. See `docs/configuration.md` and `docs/operations.md`. Project backups, authentication files, and certificates in `cmqttd_config/` are site-specific ignored files; do not commit or expose them.
 
 
 ## Document a loaded native database

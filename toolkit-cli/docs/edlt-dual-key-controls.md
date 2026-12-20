@@ -190,4 +190,4 @@ batch's retained validation for actual epochs. Original host parsing/implicit
 binding/currency/notification scheduling, linked/populated LevelControl, modal
 selection, rendering and physical acceptance remain open. Time/Date controls
 are outside this chunk. See the [parent contract](edlt-parent-transaction.md)
-and [native metadata guide](edlt-native-parent-metadata.md).
+and [native metadata guide](edlt-parent-metadata.md).

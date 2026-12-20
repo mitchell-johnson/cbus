@@ -38,9 +38,9 @@ aliases) and confines any other supported descriptor to a temporary connection.
 
 `cbus-tools` calls the same protocol and project readers for one-shot work. `cbus-simulator` supplies a development PCI/CNI endpoint. Its opt-in `--cal-unit`/`--cal-local-unit`/repeated `--cal-bridge` fixture accepts direct or routed tagged CAL WRITE and later RECALL for Python CLI interoperability, with optional `--cal-srchk`; this is process-scoped synthetic parameter memory, not physical bridge or NVM evidence. `cbus-cgate` is an independent in-memory C-Gate protocol model exposed over TCP by `cgate-mock`.
 
-The embedded service's executable matrix has 431 primary paths: 230 physical,
-199 local/session, zero blanket fail-closed 502, and two native-obsolete. All
-429 non-obsolete paths have a primary route. This routing result is narrower
+The embedded service's executable matrix has 434 primary paths: 232 physical,
+200 local/session, zero blanket fail-closed 502, and two native-obsolete. All
+432 non-obsolete paths have a primary route. This routing result is narrower
 than full native compatibility: selector-specific refusals, private vendor
 formats, device/topology/timing behavior and broad hardware acceptance keep
 `full_cgate_compatibility` false.
@@ -89,9 +89,7 @@ PatchManifestSha256 and PatchManifestVersion. Proprietary
 The CONFIG family is a local compatibility subsystem inside the embedded
 endpoint. Its 148-entry native 3.4 catalogue, scoped global/project/network
 overrides, and bounded LOAD/SAVE snapshots live in the same atomic JSON
-repository as other durable C-Gate state. CONFIG never opens caller-named
-files, sends PCI traffic, or applies its values to the running cmqttd listener,
-MQTT client, transport, or loggers. The optional LOGIN gate protects SET,
+repository as other durable C-Gate state. CONFIG does not open caller-named files. New command peer admission, the default access snapshot name and the `allow-recall-write` check for STORE and CI selector 9 respond to live overrides. Check the generated CONFIG table in `docs/cmqttd-cgate.md` for restart effects and deployment-owned settings. The optional LOGIN gate protects SET,
 LOAD, SAVE, OBSET and OBRESET; catalogue help and reads stay open. The one
 intentional protocol repair converts native's no-reply OBGET wrong-scope path
 to 408 so a client cannot hang.
